@@ -1,0 +1,1002 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'ssl-certificate-decoder')!;
+
+const faqs = [
+  {
+    q: 'Is my certificate uploaded to a server?',
+    a: 'No. The entire certificate is parsed by JavaScript running inside your own browser tab. Nothing is sent over the network, nothing is logged, and nothing is stored. You can confirm this by opening your browser\'s network tab while decoding, or by disconnecting from the internet — the tool keeps working.',
+  },
+  {
+    q: 'What certificate formats are supported?',
+    a: 'PEM (the Base64 text format beginning with "-----BEGIN CERTIFICATE-----", used by .pem, .crt, .cer, and .ca-bundle files) and raw binary DER (.der and some .cer files). You can paste text, choose a file, or drag and drop. If the file contains a full chain, every certificate in it is decoded separately.',
+  },
+  {
+    q: 'Does a certificate contain the private key?',
+    a: 'No — and this is the whole point of public key cryptography. An X.509 certificate contains only the public key, which is safe to share with anyone. The matching private key lives in a separate file that should never leave your server. If you paste a private key into this tool it will refuse to parse it and warn you instead.',
+  },
+  {
+    q: 'How do I find which domains a certificate covers?',
+    a: 'Look at the Subject Alternative Name (SAN) extension, shown prominently in the results. Modern browsers ignore the Common Name entirely and validate only against the SAN list, so a certificate is valid for exactly the names listed there. A wildcard entry such as *.example.com covers one label — it matches www.example.com but not a.b.example.com.',
+  },
+  {
+    q: 'What is the difference between PEM and DER?',
+    a: 'DER is the raw binary ASN.1 encoding of the certificate. PEM is simply that same DER data encoded as Base64 text and wrapped in BEGIN and END header lines, which makes it safe to paste into config files and emails. Converting between them changes nothing about the certificate itself — the fingerprints stay identical.',
+  },
+  {
+    q: 'Why does the fingerprint matter?',
+    a: 'A fingerprint is a SHA-256 or SHA-1 hash of the complete certificate, so it uniquely identifies that exact certificate. It is used for certificate pinning, for verifying you received the certificate you expected, and for matching a certificate against a revocation or allow list. SHA-1 fingerprints are still shown because some older systems display them, but SHA-256 should be preferred.',
+  },
+  {
+    q: 'My certificate shows as self-signed. Is that a problem?',
+    a: 'A self-signed certificate is one where the subject and issuer are identical — it vouches for itself rather than being signed by a certificate authority. That is normal and correct for root CA certificates, internal testing, and development environments. It is a problem only if you are serving it to public browsers, which will show a trust warning because no recognised CA vouches for it.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="SSL Certificate Decoder — View X.509 Details Online"
+  seoDescription="Decode any SSL/TLS certificate in your browser. View domains, issuer, expiry, public key, extensions and fingerprints. Nothing is uploaded — 100% local."
+  alsoKnownAs={['X.509 decoder', 'PEM certificate viewer', 'CRT decoder', 'Certificate parser']}
+>
+  <div class="calc-cards" role="region" aria-label="SSL certificate decoder">
+
+    <div class="calc-card">
+      <p class="calc-card-title">Paste, upload, or drop a certificate</p>
+
+      <div class="cert-drop" id="cert-drop" tabindex="0" role="button" aria-label="Drop a certificate file here or click to browse">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" class="cert-drop-icon">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <p class="cert-drop-title">Drag &amp; drop a certificate file</p>
+        <p class="cert-drop-sub">or click to browse — .pem .crt .cer .der .ca-bundle</p>
+        <input type="file" id="cert-file" accept=".pem,.crt,.cer,.der,.ca-bundle,.txt,application/x-x509-ca-cert,application/pkix-cert" hidden />
+      </div>
+
+      <p class="cert-or"><span>or paste the certificate text</span></p>
+
+      <textarea
+        id="cert-text"
+        class="input cert-textarea"
+        rows="8"
+        spellcheck="false"
+        placeholder="-----BEGIN CERTIFICATE-----&#10;MIIGMjCCBBqgAwIBAgIUUCA9qc27rpl4IvW32DyPloS9risw...&#10;-----END CERTIFICATE-----"
+        aria-label="Certificate text in PEM format"></textarea>
+
+      <div class="calc-card-actions cert-actions">
+        <button class="btn btn-primary" id="cert-decode">Decode certificate</button>
+        <button class="btn btn-secondary" id="cert-sample">Load sample</button>
+        <button class="btn btn-secondary" id="cert-clear">Clear</button>
+      </div>
+
+      <p class="cert-privacy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        Decoded entirely in your browser. Your certificate is never uploaded or stored.
+      </p>
+    </div>
+
+    <div id="cert-output" aria-live="polite"></div>
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="cert-guide">
+    <h2 id="cert-guide">What This Certificate Decoder Shows You</h2>
+    <p>An X.509 certificate is a binary structure encoded in ASN.1 DER. It is not human-readable on its own, which is why you need a decoder to answer everyday questions: which domains does this cover, when does it expire, who issued it, and is the key strong enough? This tool parses the entire structure locally and lays out every field it finds.</p>
+
+    <h3>The Fields That Matter Most</h3>
+    <table>
+      <thead>
+        <tr><th>Field</th><th>What it tells you</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Subject Alternative Name</strong></td><td>The definitive list of domains and IPs the certificate is valid for. Browsers validate against this and nothing else.</td></tr>
+        <tr><td><strong>Common Name (CN)</strong></td><td>The primary subject name. Legacy — kept for display, but no longer used for hostname validation.</td></tr>
+        <tr><td><strong>Issuer</strong></td><td>The certificate authority that signed it. Identical to the subject on a self-signed certificate.</td></tr>
+        <tr><td><strong>Validity period</strong></td><td>The not-before and not-after timestamps. Public TLS certificates are now capped at 398 days.</td></tr>
+        <tr><td><strong>Public key</strong></td><td>Algorithm and strength — typically RSA 2048/4096 bits or an elliptic curve such as P-256.</td></tr>
+        <tr><td><strong>Signature algorithm</strong></td><td>How the CA signed it. SHA-256 or better is expected; SHA-1 is deprecated and distrusted.</td></tr>
+        <tr><td><strong>Basic Constraints</strong></td><td>Whether this certificate is a CA that can sign others, or a leaf that cannot.</td></tr>
+        <tr><td><strong>Key Usage / EKU</strong></td><td>What the key is permitted to do — server authentication, client authentication, code signing, and so on.</td></tr>
+        <tr><td><strong>Fingerprints</strong></td><td>SHA-256 and SHA-1 hashes that uniquely identify this exact certificate, used for pinning and verification.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Reading a Certificate Chain</h3>
+    <p>A file that contains several <code>BEGIN CERTIFICATE</code> blocks is a chain. The first is normally your leaf (or end-entity) certificate, followed by one or more intermediates, and sometimes the root. Each certificate's issuer should match the next certificate's subject — if it does not, the chain is broken and clients will fail to validate it. This tool decodes every certificate in the file so you can check that linkage by eye.</p>
+
+    <h3>Public Keys and Private Keys</h3>
+    <p>Certificates contain <strong>only the public key</strong>. That is what makes them safe to send to every visitor to your site. The private key is generated alongside it, stays on your server, and is never embedded in the certificate. If you open a <code>.key</code> file you will see a different header — <code>BEGIN PRIVATE KEY</code> or <code>BEGIN RSA PRIVATE KEY</code> — and this tool deliberately refuses to parse those, because a private key should never be pasted into any web page, however trustworthy it claims to be.</p>
+
+    <h3>Common Reasons a Certificate Fails</h3>
+    <ul>
+      <li><strong>Expired.</strong> The most common cause by far. Check the not-after date and set up renewal alerts.</li>
+      <li><strong>Hostname mismatch.</strong> The domain being visited is not in the SAN list. Wildcards cover a single label only.</li>
+      <li><strong>Incomplete chain.</strong> The server sends the leaf but omits the intermediate, so clients cannot build a path to a trusted root.</li>
+      <li><strong>Self-signed in production.</strong> No public CA vouches for it, so browsers show a trust warning.</li>
+      <li><strong>Weak algorithm.</strong> SHA-1 signatures and RSA keys under 2048 bits are rejected by modern clients.</li>
+    </ul>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/developer/">Developer Tools</a> — the rest of the developer utilities on this site.</li>
+      <li><a href="/date-time/days-between-dates/">Days Between Dates</a> — work out exactly how long a validity window runs.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<!--
+  is:global is required here: the results are built at runtime with innerHTML,
+  so those elements never receive Astro's data-astro-cid scoping attribute and
+  scoped rules would not match them. Every selector below is `cert-` prefixed,
+  which this page owns, so going global is safe.
+-->
+<style is:global>
+  /* ── Drop zone ─────────────────────────────────── */
+  .cert-drop {
+    border: 2px dashed var(--color-border);
+    border-radius: var(--radius-xl);
+    padding: 2rem 1.25rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    background: var(--color-bg-secondary);
+  }
+  .cert-drop:hover,
+  .cert-drop:focus-visible { border-color: var(--color-primary); }
+  .cert-drop.dragging {
+    border-color: var(--color-primary);
+    background: var(--color-primary-light);
+  }
+  .cert-drop-icon {
+    width: 2.25rem; height: 2.25rem;
+    color: var(--color-primary);
+    margin-bottom: 0.5rem;
+  }
+  .cert-drop-title { font-weight: 700; color: var(--color-text); }
+  .cert-drop-sub { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 0.25rem; }
+
+  .cert-or {
+    display: flex; align-items: center; gap: 0.75rem;
+    margin: 1.25rem 0 0.75rem;
+    font-size: var(--text-xs); color: var(--color-text-muted);
+  }
+  .cert-or::before, .cert-or::after {
+    content: ''; flex: 1; height: 1px; background: var(--color-border);
+  }
+
+  .cert-textarea {
+    width: 100%;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    resize: vertical;
+    white-space: pre;
+    overflow-wrap: normal;
+    overflow-x: auto;
+  }
+
+  .cert-actions {
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .cert-privacy {
+    display: flex; align-items: center; gap: 0.4375rem;
+    margin-top: 1rem;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+  }
+  .cert-privacy svg { width: 0.875rem; height: 0.875rem; flex-shrink: 0; }
+
+  /* ── Messages ──────────────────────────────────── */
+  .cert-msg {
+    border-radius: var(--radius-lg);
+    padding: 0.875rem 1.125rem;
+    font-size: var(--text-sm);
+    border: 1.5px solid;
+    margin-bottom: 0.875rem;
+  }
+  .cert-msg--error { background: #FEE2E2; border-color: #FCA5A5; color: #991B1B; }
+  .cert-msg--warn  { background: #FEF3C7; border-color: #FCD34D; color: #92400E; }
+  [data-theme="dark"] .cert-msg--error { background: #450A0A; border-color: #7F1D1D; color: #FCA5A5; }
+  [data-theme="dark"] .cert-msg--warn  { background: #451A03; border-color: #78350F; color: #FDE68A; }
+  .cert-msg strong { display: block; margin-bottom: 0.25rem; }
+
+  /* ── Certificate card ──────────────────────────── */
+  .cert-card {
+    background: var(--color-bg-card);
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    padding: 1.5rem;
+    margin-bottom: 0.875rem;
+  }
+
+  .cert-head {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 1rem; flex-wrap: wrap;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 1.25rem;
+  }
+  .cert-head h3 {
+    font-size: var(--text-xl); font-weight: 800; color: var(--color-text);
+    word-break: break-all; line-height: 1.3;
+  }
+  .cert-head-sub { font-size: var(--text-sm); color: var(--color-text-muted); margin-top: 0.1875rem; }
+  .cert-index {
+    font-size: var(--text-xs); font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--color-primary); margin-bottom: 0.3125rem;
+  }
+
+  .cert-badge {
+    padding: 0.3125rem 0.75rem; border-radius: 999px;
+    font-size: var(--text-xs); font-weight: 700; white-space: nowrap;
+  }
+  .cert-badge--ok   { background: #D1FAE5; color: #065F46; }
+  .cert-badge--soon { background: #FEF3C7; color: #92400E; }
+  .cert-badge--bad  { background: #FEE2E2; color: #991B1B; }
+  [data-theme="dark"] .cert-badge--ok   { background: #022C22; color: #6EE7B7; }
+  [data-theme="dark"] .cert-badge--soon { background: #451A03; color: #FDE68A; }
+  [data-theme="dark"] .cert-badge--bad  { background: #450A0A; color: #FCA5A5; }
+
+  .cert-section { margin-top: 1.5rem; }
+  .cert-section:first-of-type { margin-top: 0; }
+  .cert-section-title {
+    font-size: var(--text-xs); font-weight: 700; letter-spacing: .07em;
+    text-transform: uppercase; color: var(--color-text-muted);
+    margin-bottom: 0.625rem;
+    padding-bottom: 0.375rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .cert-rows { display: grid; gap: 0.5rem; }
+  .cert-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.125rem;
+    font-size: var(--text-sm);
+  }
+  @media (min-width: 560px) {
+    .cert-row { grid-template-columns: 13rem 1fr; gap: 1rem; align-items: baseline; }
+  }
+  .cert-key { color: var(--color-text-muted); font-weight: 600; }
+  .cert-val { color: var(--color-text); word-break: break-word; }
+  .cert-val--mono {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-xs);
+    word-break: break-all;
+    line-height: 1.6;
+  }
+
+  .cert-tags { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+  .cert-tag {
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 0.25rem 0.5rem;
+    font-size: var(--text-xs);
+    font-family: var(--font-mono, ui-monospace, monospace);
+    color: var(--color-text);
+    word-break: break-all;
+  }
+  .cert-tag--dns { border-color: var(--color-primary-muted); background: var(--color-primary-light); color: var(--color-primary); }
+
+  .cert-crit {
+    display: inline-block; margin-left: 0.4375rem;
+    font-size: 0.625rem; font-weight: 700; letter-spacing: .05em;
+    color: #B45309; background: #FEF3C7;
+    padding: 0.0625rem 0.3125rem; border-radius: var(--radius-sm, 4px);
+    vertical-align: middle;
+  }
+  [data-theme="dark"] .cert-crit { background: #451A03; color: #FDE68A; }
+
+  .cert-note {
+    font-size: var(--text-xs); color: var(--color-text-muted);
+    margin-top: 0.5rem; font-style: italic;
+  }
+</style>
+
+<script>
+  // ═══════════════════════════════════════════════════════════════
+  //  Minimal ASN.1 / DER parser + X.509 decoder. Runs fully client
+  //  side — no network calls, no dependencies.
+  // ═══════════════════════════════════════════════════════════════
+
+  interface Asn1 {
+    cls: number;          // 0 universal, 1 application, 2 context, 3 private
+    constructed: boolean;
+    tagNo: number;
+    content: Uint8Array;  // value bytes
+    der: Uint8Array;      // tag + length + value
+    children: Asn1[];
+  }
+
+  function parseAsn1(buf: Uint8Array, start = 0, end = buf.length): Asn1[] {
+    const out: Asn1[] = [];
+    let p = start;
+    while (p < end) {
+      const tagStart = p;
+      const t = buf[p++];
+      const cls = t >> 6;
+      const constructed = (t & 0x20) !== 0;
+      let tagNo = t & 0x1f;
+      if (tagNo === 0x1f) {
+        tagNo = 0;
+        while (p < end && buf[p] & 0x80) tagNo = (tagNo << 7) | (buf[p++] & 0x7f);
+        tagNo = (tagNo << 7) | (buf[p++] & 0x7f);
+      }
+      if (p >= end) throw new Error('Truncated data while reading length');
+      let len = buf[p++];
+      if (len & 0x80) {
+        const n = len & 0x7f;
+        if (n === 0) throw new Error('Indefinite-length encoding is not valid DER');
+        if (n > 4) throw new Error('Unsupported length field');
+        len = 0;
+        for (let i = 0; i < n; i++) len = len * 256 + buf[p++];
+      }
+      const contentStart = p;
+      const contentEnd = contentStart + len;
+      if (contentEnd > end) throw new Error('Declared length runs past the end of the data');
+
+      const node: Asn1 = {
+        cls, constructed, tagNo,
+        content: buf.subarray(contentStart, contentEnd),
+        der: buf.subarray(tagStart, contentEnd),
+        children: [],
+      };
+      if (constructed) {
+        try { node.children = parseAsn1(buf, contentStart, contentEnd); } catch { node.children = []; }
+      }
+      out.push(node);
+      p = contentEnd;
+    }
+    return out;
+  }
+
+  // ── OID handling ────────────────────────────────────────────────
+  function oidToString(b: Uint8Array): string {
+    if (b.length === 0) return '';
+    const f = b[0];
+    const parts: number[] = f < 40 ? [0, f] : f < 80 ? [1, f - 40] : [2, f - 80];
+    let v = 0;
+    for (let i = 1; i < b.length; i++) {
+      v = v * 128 + (b[i] & 0x7f);
+      if (!(b[i] & 0x80)) { parts.push(v); v = 0; }
+    }
+    return parts.join('.');
+  }
+
+  const OID_NAMES: Record<string, string> = {
+    // Signature / key algorithms
+    '1.2.840.113549.1.1.1': 'RSA', '1.2.840.113549.1.1.5': 'SHA-1 with RSA',
+    '1.2.840.113549.1.1.10': 'RSASSA-PSS', '1.2.840.113549.1.1.11': 'SHA-256 with RSA',
+    '1.2.840.113549.1.1.12': 'SHA-384 with RSA', '1.2.840.113549.1.1.13': 'SHA-512 with RSA',
+    '1.2.840.10045.2.1': 'Elliptic Curve', '1.2.840.10045.4.3.2': 'ECDSA with SHA-256',
+    '1.2.840.10045.4.3.3': 'ECDSA with SHA-384', '1.2.840.10045.4.3.4': 'ECDSA with SHA-512',
+    '1.3.101.112': 'Ed25519', '1.3.101.113': 'Ed448',
+    // Named curves
+    '1.2.840.10045.3.1.7': 'P-256 (prime256v1)', '1.3.132.0.34': 'P-384 (secp384r1)',
+    '1.3.132.0.35': 'P-521 (secp521r1)', '1.3.132.0.10': 'secp256k1',
+    // Extended key usage
+    '1.3.6.1.5.5.7.3.1': 'TLS Server Authentication', '1.3.6.1.5.5.7.3.2': 'TLS Client Authentication',
+    '1.3.6.1.5.5.7.3.3': 'Code Signing', '1.3.6.1.5.5.7.3.4': 'Email Protection',
+    '1.3.6.1.5.5.7.3.8': 'Time Stamping', '1.3.6.1.5.5.7.3.9': 'OCSP Signing',
+    // Access methods
+    '1.3.6.1.5.5.7.48.1': 'OCSP', '1.3.6.1.5.5.7.48.2': 'CA Issuers',
+    // Policies
+    '2.23.140.1.1': 'Extended Validation (EV)', '2.23.140.1.2.1': 'Domain Validated (DV)',
+    '2.23.140.1.2.2': 'Organisation Validated (OV)', '2.23.140.1.2.3': 'Individual Validated (IV)',
+    '2.5.29.32.0': 'Any Policy',
+  };
+
+  const OID_RDN: Record<string, string> = {
+    '2.5.4.3': 'Common Name (CN)', '2.5.4.6': 'Country (C)', '2.5.4.7': 'Locality (L)',
+    '2.5.4.8': 'State / Province (ST)', '2.5.4.10': 'Organisation (O)',
+    '2.5.4.11': 'Organisational Unit (OU)', '2.5.4.5': 'Serial Number',
+    '2.5.4.4': 'Surname', '2.5.4.42': 'Given Name', '2.5.4.9': 'Street Address',
+    '2.5.4.17': 'Postal Code', '2.5.4.15': 'Business Category',
+    '1.2.840.113549.1.9.1': 'Email Address',
+    '1.3.6.1.4.1.311.60.2.1.1': 'Jurisdiction Locality',
+    '1.3.6.1.4.1.311.60.2.1.2': 'Jurisdiction State',
+    '1.3.6.1.4.1.311.60.2.1.3': 'Jurisdiction Country',
+  };
+
+  const OID_EXT: Record<string, string> = {
+    '2.5.29.14': 'Subject Key Identifier', '2.5.29.15': 'Key Usage',
+    '2.5.29.17': 'Subject Alternative Name', '2.5.29.18': 'Issuer Alternative Name',
+    '2.5.29.19': 'Basic Constraints', '2.5.29.31': 'CRL Distribution Points',
+    '2.5.29.32': 'Certificate Policies', '2.5.29.35': 'Authority Key Identifier',
+    '2.5.29.37': 'Extended Key Usage', '1.3.6.1.5.5.7.1.1': 'Authority Information Access',
+    '1.3.6.1.4.1.11129.2.4.2': 'Signed Certificate Timestamps',
+    '2.5.29.9': 'Subject Directory Attributes', '2.5.29.30': 'Name Constraints',
+  };
+
+  const oidName = (o: string) => OID_NAMES[o] ?? o;
+
+  // ── Primitive decoders ──────────────────────────────────────────
+  const utf8 = new TextDecoder('utf-8');
+
+  function decodeString(n: Asn1): string {
+    if (n.tagNo === 30) {           // BMPString — UTF-16BE
+      let s = '';
+      for (let i = 0; i + 1 < n.content.length; i += 2) {
+        s += String.fromCharCode((n.content[i] << 8) | n.content[i + 1]);
+      }
+      return s;
+    }
+    return utf8.decode(n.content);
+  }
+
+  function toHex(b: Uint8Array, sep = ':'): string {
+    return Array.from(b).map((x) => x.toString(16).padStart(2, '0').toUpperCase()).join(sep);
+  }
+
+  function parseTime(n: Asn1): Date | null {
+    const s = utf8.decode(n.content).trim();
+    let year: number, rest: string;
+    if (n.tagNo === 23) {                       // UTCTime: YYMMDDHHMM[SS]Z
+      const yy = parseInt(s.slice(0, 2), 10);
+      year = yy < 50 ? 2000 + yy : 1900 + yy;
+      rest = s.slice(2);
+    } else {                                     // GeneralizedTime: YYYYMMDDHHMM[SS]Z
+      year = parseInt(s.slice(0, 4), 10);
+      rest = s.slice(4);
+    }
+    const mo = +rest.slice(0, 2), d = +rest.slice(2, 4);
+    const h = +rest.slice(4, 6), mi = +rest.slice(6, 8);
+    const sec = rest.length >= 10 && /^\d\d/.test(rest.slice(8, 10)) ? +rest.slice(8, 10) : 0;
+    const dt = new Date(Date.UTC(year, mo - 1, d, h, mi, sec));
+    return isNaN(dt.getTime()) ? null : dt;
+  }
+
+  interface Rdn { label: string; value: string; }
+
+  function parseName(n: Asn1): Rdn[] {
+    const out: Rdn[] = [];
+    for (const rdn of n.children) {
+      for (const atv of rdn.children) {
+        if (atv.children.length < 2) continue;
+        const oid = oidToString(atv.children[0].content);
+        out.push({ label: OID_RDN[oid] ?? oid, value: decodeString(atv.children[1]) });
+      }
+    }
+    return out;
+  }
+
+  const dnString = (rdns: Rdn[]) =>
+    rdns.map((r) => `${(r.label.match(/\(([^)]+)\)/)?.[1]) ?? r.label}=${r.value}`).join(', ');
+
+  const cnOf = (rdns: Rdn[]) => rdns.find((r) => r.label.startsWith('Common Name'))?.value ?? '';
+
+  function ipFromBytes(b: Uint8Array): string {
+    if (b.length === 4) return Array.from(b).join('.');
+    if (b.length === 16) {
+      const parts: string[] = [];
+      for (let i = 0; i < 16; i += 2) parts.push(((b[i] << 8) | b[i + 1]).toString(16));
+      return parts.join(':');
+    }
+    return toHex(b);
+  }
+
+  /** GeneralName — context-specific tags defined in RFC 5280 §4.2.1.6 */
+  function generalName(gn: Asn1): { kind: string; value: string } | null {
+    switch (gn.tagNo) {
+      case 1: return { kind: 'email', value: utf8.decode(gn.content) };
+      case 2: return { kind: 'dns', value: utf8.decode(gn.content) };
+      case 4: return { kind: 'dirname', value: gn.children.length ? dnString(parseName(gn.children[0])) : '' };
+      case 6: return { kind: 'uri', value: utf8.decode(gn.content) };
+      case 7: return { kind: 'ip', value: ipFromBytes(gn.content) };
+      case 8: return { kind: 'rid', value: oidToString(gn.content) };
+      case 0: return { kind: 'othername', value: gn.children.length ? oidToString(gn.children[0].content) : '' };
+      default: return null;
+    }
+  }
+
+  /** Walk a subtree collecting every context-[6] URI (used for CRL / AIA). */
+  function collectUris(n: Asn1, acc: string[] = []): string[] {
+    if (n.cls === 2 && n.tagNo === 6 && !n.constructed) acc.push(utf8.decode(n.content));
+    for (const c of n.children) collectUris(c, acc);
+    return acc;
+  }
+
+  // ── Certificate model ───────────────────────────────────────────
+  interface Ext { oid: string; name: string; critical: boolean; value: Asn1 | null; raw: Uint8Array; }
+
+  interface Cert {
+    version: number;
+    serialHex: string;
+    sigAlg: string;
+    issuer: Rdn[];
+    subject: Rdn[];
+    notBefore: Date | null;
+    notAfter: Date | null;
+    keyAlg: string;
+    keyBits: number | null;
+    keyCurve: string;
+    keyExponent: string;
+    exts: Ext[];
+    der: Uint8Array;
+    selfSigned: boolean;
+  }
+
+  function decodeCert(der: Uint8Array): Cert {
+    const top = parseAsn1(der);
+    if (!top.length || top[0].tagNo !== 16) throw new Error('Not a valid certificate structure');
+    const cert = top[0];
+    if (cert.children.length < 3) throw new Error('Certificate is missing required fields');
+    const tbs = cert.children[0];
+    const c = tbs.children;
+
+    let i = 0;
+    let version = 1;
+    if (c[0] && c[0].cls === 2 && c[0].tagNo === 0) {
+      version = (c[0].children[0]?.content[0] ?? 0) + 1;
+      i = 1;
+    }
+
+    const serial = c[i++];
+    const sigAlgNode = c[i++];
+    const issuerNode = c[i++];
+    const validity = c[i++];
+    const subjectNode = c[i++];
+    const spki = c[i++];
+
+    let extsNode: Asn1 | null = null;
+    for (let k = i; k < c.length; k++) {
+      if (c[k].cls === 2 && c[k].tagNo === 3) extsNode = c[k].children[0] ?? null;
+    }
+
+    // Public key details
+    const keyAlgOid = oidToString(spki.children[0].children[0].content);
+    let keyBits: number | null = null;
+    let keyCurve = '';
+    let keyExponent = '';
+    const bitStr = spki.children[1];
+    const keyBytes = bitStr.content.subarray(1); // skip the unused-bits octet
+
+    if (keyAlgOid === '1.2.840.113549.1.1.1') {           // RSA
+      try {
+        const rsa = parseAsn1(keyBytes)[0];
+        let mod = rsa.children[0].content;
+        while (mod.length > 1 && mod[0] === 0x00) mod = mod.subarray(1);
+        keyBits = mod.length * 8;
+        const e = rsa.children[1].content;
+        keyExponent = String(Array.from(e).reduce((a, b) => a * 256 + b, 0));
+      } catch { /* leave unknown */ }
+    } else if (keyAlgOid === '1.2.840.10045.2.1') {        // EC
+      const params = spki.children[0].children[1];
+      if (params && params.tagNo === 6) {
+        const co = oidToString(params.content);
+        keyCurve = oidName(co);
+        keyBits = co === '1.2.840.10045.3.1.7' ? 256 : co === '1.3.132.0.34' ? 384
+                : co === '1.3.132.0.35' ? 521 : co === '1.3.132.0.10' ? 256 : null;
+      }
+    } else if (keyAlgOid === '1.3.101.112') {
+      keyBits = 256;
+    }
+
+    const exts: Ext[] = [];
+    if (extsNode) {
+      for (const e of extsNode.children) {
+        const oid = oidToString(e.children[0].content);
+        let critical = false;
+        let valIdx = 1;
+        if (e.children[1] && e.children[1].tagNo === 1) {  // BOOLEAN
+          critical = e.children[1].content[0] !== 0;
+          valIdx = 2;
+        }
+        const octet = e.children[valIdx];
+        let inner: Asn1 | null = null;
+        if (octet) { try { inner = parseAsn1(octet.content)[0] ?? null; } catch { inner = null; } }
+        exts.push({
+          oid, name: OID_EXT[oid] ?? oid, critical, value: inner,
+          raw: octet ? octet.content : new Uint8Array(),
+        });
+      }
+    }
+
+    let serialBytes = serial.content;
+    while (serialBytes.length > 1 && serialBytes[0] === 0x00) serialBytes = serialBytes.subarray(1);
+
+    const issuer = parseName(issuerNode);
+    const subject = parseName(subjectNode);
+
+    return {
+      version,
+      serialHex: toHex(serialBytes),
+      sigAlg: oidName(oidToString(sigAlgNode.children[0].content)),
+      issuer, subject,
+      notBefore: parseTime(validity.children[0]),
+      notAfter: parseTime(validity.children[1]),
+      keyAlg: oidName(keyAlgOid),
+      keyBits, keyCurve, keyExponent,
+      exts, der,
+      selfSigned: dnString(issuer) === dnString(subject) && dnString(issuer) !== '',
+    };
+  }
+
+  // ── Input decoding ──────────────────────────────────────────────
+  function b64ToBytes(b64: string): Uint8Array {
+    const bin = atob(b64.replace(/[^A-Za-z0-9+/=]/g, ''));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  interface Block { label: string; der: Uint8Array | null; }
+
+  function extractBlocks(text: string): Block[] {
+    const out: Block[] = [];
+    const re = /-----BEGIN ([A-Z0-9 ]+?)-----([\s\S]*?)-----END \1-----/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      const label = m[1].trim();
+      if (/PRIVATE KEY/.test(label)) { out.push({ label, der: null }); continue; }
+      try { out.push({ label, der: b64ToBytes(m[2]) }); }
+      catch { out.push({ label, der: null }); }
+    }
+    return out;
+  }
+
+  // ── Rendering ───────────────────────────────────────────────────
+  const esc = (s: string) =>
+    String(s).replace(/[&<>"']/g, (ch) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
+
+  const out = document.getElementById('cert-output')!;
+  const textEl = document.getElementById('cert-text') as HTMLTextAreaElement;
+  const fileEl = document.getElementById('cert-file') as HTMLInputElement;
+  const dropEl = document.getElementById('cert-drop')!;
+
+  const row = (k: string, v: string, mono = false) =>
+    `<div class="cert-row"><span class="cert-key">${esc(k)}</span>` +
+    `<span class="cert-val${mono ? ' cert-val--mono' : ''}">${v}</span></div>`;
+
+  const fmtDate = (d: Date | null) =>
+    d ? d.toLocaleString(undefined, {
+      year: 'numeric', month: 'short', day: 'numeric',
+      hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
+    }) : 'Unknown';
+
+  function keyUsageList(v: Asn1 | null): string[] {
+    if (!v || v.content.length < 2) return [];
+    const names = ['Digital Signature', 'Non-Repudiation', 'Key Encipherment', 'Data Encipherment',
+      'Key Agreement', 'Certificate Sign', 'CRL Sign', 'Encipher Only', 'Decipher Only'];
+    const unused = v.content[0];
+    const bytes = v.content.subarray(1);
+    const total = bytes.length * 8 - unused;
+    const res: string[] = [];
+    for (let i = 0; i < Math.min(total, names.length); i++) {
+      if (bytes[i >> 3] & (0x80 >> (i & 7))) res.push(names[i]);
+    }
+    return res;
+  }
+
+  function renderExtension(e: Ext): string {
+    const crit = e.critical ? '<span class="cert-crit">CRITICAL</span>' : '';
+    const title = `${esc(e.name)}${crit}`;
+    const v = e.value;
+
+    const tags = (items: string[], cls = '') =>
+      `<div class="cert-tags">${items.map((t) => `<span class="cert-tag${cls}">${esc(t)}</span>`).join('')}</div>`;
+
+    switch (e.oid) {
+      case '2.5.29.15':
+        return row(e.name + (e.critical ? ' *' : ''), tags(keyUsageList(v)));
+      case '2.5.29.37': {
+        const list = v ? v.children.map((c) => oidName(oidToString(c.content))) : [];
+        return row(e.name + (e.critical ? ' *' : ''), tags(list));
+      }
+      case '2.5.29.19': {
+        const isCa = !!(v && v.children[0] && v.children[0].tagNo === 1 && v.children[0].content[0] !== 0);
+        const plNode = v?.children.find((c) => c.tagNo === 2);
+        const pl = plNode ? `, path length ${Array.from(plNode.content).reduce((a, b) => a * 256 + b, 0)}` : '';
+        return row(e.name + (e.critical ? ' *' : ''),
+          `${isCa ? 'CA: TRUE — may issue certificates' : 'CA: FALSE — end-entity certificate'}${esc(pl)}`);
+      }
+      case '2.5.29.14':
+        return row(e.name, v ? esc(toHex(v.content)) : '', true);
+      case '2.5.29.35': {
+        const kid = v?.children.find((c) => c.cls === 2 && c.tagNo === 0);
+        return row(e.name, kid ? esc(toHex(kid.content)) : '(present)', true);
+      }
+      case '2.5.29.31':
+        return row(e.name, v ? tags(collectUris(v)) : '');
+      case '1.3.6.1.5.5.7.1.1': {
+        if (!v) return row(e.name, '');
+        const items = v.children.map((ad) => {
+          const method = oidName(oidToString(ad.children[0].content));
+          const loc = ad.children[1] ? (generalName(ad.children[1])?.value ?? '') : '';
+          return `${method}: ${loc}`;
+        });
+        return row(e.name, tags(items));
+      }
+      case '2.5.29.32': {
+        if (!v) return row(e.name, '');
+        const items = v.children.map((pi) =>
+          pi.children[0] ? oidName(oidToString(pi.children[0].content)) : '');
+        return row(e.name, tags(items.filter(Boolean)));
+      }
+      case '1.3.6.1.4.1.11129.2.4.2':
+        return row(e.name, 'Present — certificate is logged to public Certificate Transparency logs');
+      default: {
+        const hex = toHex(e.raw);
+        return row(e.name + (e.critical ? ' *' : ''),
+          esc(hex.length > 180 ? hex.slice(0, 180) + '…' : hex) || '(empty)', true);
+      }
+    }
+  }
+
+  async function fingerprints(der: Uint8Array): Promise<string> {
+    const subtle = globalThis.crypto?.subtle;
+    if (!subtle) {
+      return row('Fingerprints', 'Unavailable — fingerprinting requires a secure (HTTPS) connection');
+    }
+    try {
+      // subarray may be a view into a larger buffer; copy so digest sees only this cert
+      const copy = new Uint8Array(der);
+      const [s256, s1] = await Promise.all([
+        subtle.digest('SHA-256', copy),
+        subtle.digest('SHA-1', copy),
+      ]);
+      return row('SHA-256', esc(toHex(new Uint8Array(s256))), true) +
+             row('SHA-1', esc(toHex(new Uint8Array(s1))), true);
+    } catch {
+      return row('Fingerprints', 'Could not be computed in this browser');
+    }
+  }
+
+  async function renderCert(cert: Cert, index: number, total: number): Promise<string> {
+    const now = new Date();
+    let badge = '<span class="cert-badge cert-badge--bad">Unknown validity</span>';
+    let expiryNote = '';
+
+    if (cert.notBefore && cert.notAfter) {
+      const msDay = 86400000;
+      if (now < cert.notBefore) {
+        const d = Math.ceil((cert.notBefore.getTime() - now.getTime()) / msDay);
+        badge = `<span class="cert-badge cert-badge--soon">Not yet valid — starts in ${d} day${d === 1 ? '' : 's'}</span>`;
+      } else if (now > cert.notAfter) {
+        const d = Math.floor((now.getTime() - cert.notAfter.getTime()) / msDay);
+        badge = `<span class="cert-badge cert-badge--bad">Expired ${d} day${d === 1 ? '' : 's'} ago</span>`;
+      } else {
+        const d = Math.floor((cert.notAfter.getTime() - now.getTime()) / msDay);
+        const cls = d <= 30 ? 'soon' : 'ok';
+        badge = `<span class="cert-badge cert-badge--${cls}">Valid — ${d} day${d === 1 ? '' : 's'} remaining</span>`;
+        if (d <= 30) expiryNote = '<p class="cert-note">This certificate expires soon — plan renewal now.</p>';
+      }
+    }
+
+    // Subject Alternative Names
+    const sanExt = cert.exts.find((e) => e.oid === '2.5.29.17');
+    let sanHtml = '';
+    if (sanExt?.value) {
+      const names = sanExt.value.children.map(generalName).filter(Boolean) as { kind: string; value: string }[];
+      const dns = names.filter((n) => n.kind === 'dns').map((n) => n.value);
+      const others = names.filter((n) => n.kind !== 'dns');
+      sanHtml =
+        '<div class="cert-section"><p class="cert-section-title">Domains covered (Subject Alternative Names)</p>' +
+        (dns.length
+          ? `<div class="cert-tags">${dns.map((d) => `<span class="cert-tag cert-tag--dns">${esc(d)}</span>`).join('')}</div>`
+          : '<p class="cert-val">No DNS names listed.</p>') +
+        (others.length
+          ? `<div class="cert-tags" style="margin-top:.5rem">${others.map((o) => `<span class="cert-tag">${esc(o.kind)}: ${esc(o.value)}</span>`).join('')}</div>`
+          : '') +
+        '</div>';
+    }
+
+    const cn = cnOf(cert.subject) || '(no common name)';
+    const issuerCn = cnOf(cert.issuer) || dnString(cert.issuer) || '(unknown issuer)';
+
+    const keyDesc = [
+      cert.keyAlg,
+      cert.keyBits ? `${cert.keyBits} bits` : '',
+      cert.keyCurve,
+    ].filter(Boolean).join(' · ');
+
+    const label = total > 1
+      ? `<p class="cert-index">Certificate ${index + 1} of ${total}${index === 0 ? ' · leaf' : ''}</p>`
+      : '';
+
+    return `<div class="cert-card">
+      <div class="cert-head">
+        <div>${label}<h3>${esc(cn)}</h3>
+          <p class="cert-head-sub">Issued by ${esc(issuerCn)}${cert.selfSigned ? ' · self-signed' : ''}</p>
+        </div>${badge}
+      </div>
+
+      <div class="cert-section"><p class="cert-section-title">Summary</p><div class="cert-rows">
+        ${row('Valid from', esc(fmtDate(cert.notBefore)))}
+        ${row('Valid until', esc(fmtDate(cert.notAfter)))}
+        ${row('Serial number', esc(cert.serialHex), true)}
+        ${row('Signature algorithm', esc(cert.sigAlg))}
+        ${row('Version', `X.509 v${cert.version}`)}
+        ${row('Type', cert.selfSigned ? 'Self-signed' : 'CA-signed')}
+      </div>${expiryNote}</div>
+
+      ${sanHtml}
+
+      <div class="cert-section"><p class="cert-section-title">Public key</p><div class="cert-rows">
+        ${row('Algorithm', esc(keyDesc || 'Unknown'))}
+        ${cert.keyExponent ? row('Exponent', esc(cert.keyExponent)) : ''}
+        ${row('Key type', 'Public key — certificates never contain a private key')}
+      </div></div>
+
+      <div class="cert-section"><p class="cert-section-title">Subject</p><div class="cert-rows">
+        ${cert.subject.map((r) => row(r.label, esc(r.value))).join('') || row('—', 'Empty subject')}
+      </div></div>
+
+      <div class="cert-section"><p class="cert-section-title">Issuer</p><div class="cert-rows">
+        ${cert.issuer.map((r) => row(r.label, esc(r.value))).join('') || row('—', 'Empty issuer')}
+      </div></div>
+
+      ${cert.exts.length ? `<div class="cert-section"><p class="cert-section-title">Extensions</p><div class="cert-rows">
+        ${cert.exts.filter((e) => e.oid !== '2.5.29.17').map(renderExtension).join('')}
+      </div><p class="cert-note">* marks an extension flagged critical — clients that cannot process it must reject the certificate.</p></div>` : ''}
+
+      <div class="cert-section"><p class="cert-section-title">Fingerprints</p><div class="cert-rows">
+        ${await fingerprints(cert.der)}
+      </div></div>
+    </div>`;
+  }
+
+  // ── Orchestration ───────────────────────────────────────────────
+  function message(kind: 'error' | 'warn', title: string, body: string): string {
+    return `<div class="cert-msg cert-msg--${kind}"><strong>${esc(title)}</strong>${esc(body)}</div>`;
+  }
+
+  async function decodeInput(text: string, bytes?: Uint8Array) {
+    let blocks = extractBlocks(text);
+
+    // No PEM armour but the bytes look like DER (a SEQUENCE tag)
+    if (blocks.length === 0 && bytes && bytes.length > 2 && bytes[0] === 0x30) {
+      blocks = [{ label: 'CERTIFICATE', der: bytes }];
+    }
+
+    if (blocks.length === 0) {
+      out.innerHTML = message('error', 'No certificate found',
+        'Paste a PEM block starting with "-----BEGIN CERTIFICATE-----", or choose a .pem, .crt, .cer or .der file.');
+      return;
+    }
+
+    const html: string[] = [];
+    const certs: Cert[] = [];
+
+    for (const b of blocks) {
+      if (/PRIVATE KEY/.test(b.label)) {
+        html.push(message('warn', 'Private key detected — not decoded',
+          'This looks like a private key, not a certificate. Private keys must never be pasted into a web page. ' +
+          'Nothing was parsed or sent anywhere, but you should treat this key as compromised if you pasted it anywhere less careful.'));
+        continue;
+      }
+      if (!/CERTIFICATE$/.test(b.label) || /REQUEST/.test(b.label)) {
+        html.push(message('warn', `Unsupported block: ${b.label}`,
+          'This tool decodes X.509 certificates. Certificate requests (CSRs) and bare public keys are not supported.'));
+        continue;
+      }
+      if (!b.der) {
+        html.push(message('error', 'Could not read block', 'The Base64 content of this block is not valid.'));
+        continue;
+      }
+      try { certs.push(decodeCert(b.der)); }
+      catch (err) {
+        html.push(message('error', 'Could not decode certificate',
+          err instanceof Error ? err.message : 'Unrecognised structure.'));
+      }
+    }
+
+    for (let i = 0; i < certs.length; i++) {
+      html.push(await renderCert(certs[i], i, certs.length));
+    }
+
+    out.innerHTML = html.join('');
+  }
+
+  function handleFile(file: File) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const bytes = new Uint8Array(reader.result as ArrayBuffer);
+      let asText = '';
+      try { asText = new TextDecoder('utf-8', { fatal: false }).decode(bytes); } catch { /* binary */ }
+      if (/-----BEGIN /.test(asText)) textEl.value = asText;
+      else textEl.value = `(binary DER file: ${file.name}, ${bytes.length} bytes)`;
+      decodeInput(asText, bytes);
+    };
+    reader.onerror = () => {
+      out.innerHTML = message('error', 'Could not read file', 'The file could not be opened.');
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  // ── Events ──────────────────────────────────────────────────────
+  document.getElementById('cert-decode')!.addEventListener('click', () => {
+    const t = textEl.value.trim();
+    if (!t) {
+      out.innerHTML = message('error', 'Nothing to decode', 'Paste a certificate or choose a file first.');
+      return;
+    }
+    decodeInput(t);
+  });
+
+  document.getElementById('cert-clear')!.addEventListener('click', () => {
+    textEl.value = '';
+    out.innerHTML = '';
+    fileEl.value = '';
+  });
+
+  dropEl.addEventListener('click', () => fileEl.click());
+  dropEl.addEventListener('keydown', (e) => {
+    const k = (e as KeyboardEvent).key;
+    if (k === 'Enter' || k === ' ') { e.preventDefault(); fileEl.click(); }
+  });
+  fileEl.addEventListener('change', () => {
+    if (fileEl.files && fileEl.files[0]) handleFile(fileEl.files[0]);
+  });
+
+  ['dragenter', 'dragover'].forEach((ev) =>
+    dropEl.addEventListener(ev, (e) => {
+      e.preventDefault(); e.stopPropagation();
+      dropEl.classList.add('dragging');
+    })
+  );
+  ['dragleave', 'drop'].forEach((ev) =>
+    dropEl.addEventListener(ev, (e) => {
+      e.preventDefault(); e.stopPropagation();
+      dropEl.classList.remove('dragging');
+    })
+  );
+  dropEl.addEventListener('drop', (e) => {
+    const dt = (e as DragEvent).dataTransfer;
+    if (dt?.files && dt.files[0]) handleFile(dt.files[0]);
+  });
+
+  const SAMPLE = `-----BEGIN CERTIFICATE-----
+MIIGMjCCBBqgAwIBAgIUUCA9qc27rpl4IvW32DyPloS9riswDQYJKoZIhvcNAQEL
+BQAwgYMxCzAJBgNVBAYTAkdCMQ8wDQYDVQQIDAZMb25kb24xDzANBgNVBAcMBkxv
+bmRvbjEZMBcGA1UECgwQVXRpbHRyaXggRGVtbyBDQTEXMBUGA1UECwwOVHJ1c3Qg
+U2VydmljZXMxHjAcBgNVBAMMFVV0aWx0cml4IERlbW8gUm9vdCBDQTAeFw0yNjEy
+MDcwNTUyMTNaFw0yOTAzMTEwNTUyMTNaMHQxCzAJBgNVBAYTAkdCMQ8wDQYDVQQI
+DAZMb25kb24xDzANBgNVBAcMBkxvbmRvbjEUMBIGA1UECgwLRXhhbXBsZSBMdGQx
+FzAVBgNVBAsMDldlYiBPcGVyYXRpb25zMRQwEgYDVQQDDAtleGFtcGxlLmNvbTCC
+ASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBANjILinjFDwJp1sYXj5QqhtY
+Qu04quvZl4LR2Tnj374E/knzfSPLPtboFvzoE3iKPKwXQuGgmVU3VoSx5/KWhC4L
+wKPry20R7kVSrGblnZGImk5ItlXtVGQA6Fd2f46v1bfvrsnUeWFptxC9EfVKNsFR
+fhquUQQ83ly1iVJ9VBqnhw0J/J271gDA5XiaQD1CKzE7chSgZQ62g+eI+EX4E7fV
+D5nOF9aIqwwUbJdm2HeUMCrppfVhgrXku+CHg5uCp1VvJcwYgFCKvHL/5qH6WEAG
+moYe1sSV32PXEkXr1CKu8ejo+ckZHatQIZTI3xaDi58yGk0Pj4quYJzdX0Xw1cUC
+AwEAAaOCAaowggGmMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgWgMB0GA1Ud
+JQQWMBQGCCsGAQUFBwMBBggrBgEFBQcDAjAdBgNVHQ4EFgQUM+pwzQm3fFuaLtwQ
+P5OxgjiRD7UwHwYDVR0jBBgwFoAU8DMi85y0+s6oYA0WkARUj4U6gGUwaQYDVR0R
+BGIwYIILZXhhbXBsZS5jb22CD3d3dy5leGFtcGxlLmNvbYIRKi5hcGkuZXhhbXBs
+ZS5jb22HBMAAAgqBEWFkbWluQGV4YW1wbGUuY29thhRodHRwczovL2V4YW1wbGUu
+Y29tLzA3BgNVHR8EMDAuMCygKqAohiZodHRwOi8vY3JsLnV0aWx0cml4LWRlbW8u
+dGVzdC9yb290LmNybDBuBggrBgEFBQcBAQRiMGAwKgYIKwYBBQUHMAGGHmh0dHA6
+Ly9vY3NwLnV0aWx0cml4LWRlbW8udGVzdDAyBggrBgEFBQcwAoYmaHR0cDovL2Ny
+dC51dGlsdHJpeC1kZW1vLnRlc3Qvcm9vdC5jcnQwEwYDVR0gBAwwCjAIBgZngQwB
+AgEwDQYJKoZIhvcNAQELBQADggIBAHmKpdmoASflvqF79ObwN0hMVVQ6QliPrTeJ
+tua+sfDMiJcdpIcYQje/biwzoQGGjIS2tdCbCAW5eaXVsBbaMOGwYG4w9BI5e+mU
+nOuESO0h4aXNjcqecSS21YAGcg7sbQ6inoHZ3F48i7mhN3CGCwv6va+74hJxXOYt
+ihx02KfIJqpNt9SeOAomM6oAyv3HeOhxJ4JQb7NLPqP2Vmlzj+9Db3rYq3F5eLFv
+JR2UgFDNBrOxeCOvQ8xC2c1NaPPHiqvHkFQPm0RK5Om37AOmLj0+QSabSq/QhWMK
+YcmnILG4qwHjbHOakhbNkHDZDaZ76gtkjW5lF1ihZUbQX3d3Vt/sKYGSgvy9AX0K
+ZLtterSt2sg/W4na18ZKN8wDLgnkjnsPS55FosyTD31BvGPNIfawIhGUqy0Tpz17
+9n1X02uoKOVKPHuNX+1cmP55O86Yo1NhPyXO8ylsdJUl3p6WS8jX3bucoBwAVs3u
+lWXeGxoI4E+3sIMgnVV61WB5w8eZYj+KsWPQvYa6P2GEA5ifl8seHlkETtLcm19y
+1AoVaDJcB8fMPtERD9w0k+DI0g+gPtkZqeuEW9x2E6f/PDup6UTHN+BpAspsnwRB
+l9wvB3k+t6tFHYpWiGNQ982hQWVCsY/yt+PG53gg3pTS0QBCd0UJMSerqOP6SWeu
+KWsydlYi
+-----END CERTIFICATE-----`;
+
+  document.getElementById('cert-sample')!.addEventListener('click', () => {
+    textEl.value = SAMPLE;
+    decodeInput(SAMPLE);
+  });
+</script>

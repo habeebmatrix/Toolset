@@ -394,6 +394,31 @@ export const tools: Tool[] = [
   },
   // Developer
   {
+    slug: 'ssl-certificate-decoder',
+    name: 'SSL Certificate Decoder',
+    shortDescription: 'Decode X.509 certificates in your browser.',
+    description:
+      'Paste, upload, or drag and drop an SSL/TLS certificate to see every detail it contains — domains, issuer, validity dates, public key, extensions, and fingerprints. Supports PEM and DER, and decodes full certificate chains. Everything is parsed locally in your browser and nothing is ever uploaded.',
+    category: 'developer',
+    tags: [
+      'SSL certificate decoder',
+      'certificate decoder',
+      'X.509 decoder',
+      'PEM decoder',
+      'CRT decoder',
+      'certificate viewer',
+      'certificate parser',
+      'decode SSL certificate',
+      'view certificate details',
+      'check certificate expiry',
+      'SAN checker',
+      'certificate fingerprint',
+    ],
+    featured: true,
+    isNew: true,
+    isReady: true,
+  },
+  {
     slug: 'json-formatter',
     name: 'JSON Formatter',
     shortDescription: 'Format, validate, and minify JSON.',
