@@ -1,0 +1,479 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'json-formatter')!;
+
+const faqs = [
+  {
+    q: 'Is my JSON sent to a server?',
+    a: 'No. All parsing, formatting, and validation happen in JavaScript inside your browser tab. Nothing is uploaded, logged, or stored. You can disconnect from the internet and the tool keeps working, which makes it safe for configuration files and API responses containing sensitive data.',
+  },
+  {
+    q: 'What does "formatting" actually change?',
+    a: 'Only whitespace. Beautifying adds newlines and indentation so the structure is readable; minifying strips every optional space and newline. The data itself — keys, values, types, and ordering — is untouched, so a formatted and a minified document parse to exactly the same object.',
+  },
+  {
+    q: 'Why does my JSON fail to validate?',
+    a: 'The most common causes are trailing commas after the last item, single quotes instead of double quotes, unquoted keys, comments (JSON has none), and NaN or Infinity values. This tool reports the exact line and column of the first error with surrounding context, so you can jump straight to it.',
+  },
+  {
+    q: 'Does JSON allow comments or trailing commas?',
+    a: 'No. The JSON specification (RFC 8259) permits neither. Formats like JSON5 and JSONC do allow them, and many tools accept them informally, but strict parsers — including every browser and most APIs — will reject them. If you need comments, use a key such as "_comment" or switch to YAML.',
+  },
+  {
+    q: 'What does sorting keys do?',
+    a: 'It recursively reorders every object\'s keys alphabetically. Key order is not meaningful in JSON, so this changes nothing semantically — but it makes two documents directly comparable in a diff tool, which is invaluable when checking what actually changed between two API responses or config files.',
+  },
+  {
+    q: 'How much smaller is minified JSON?',
+    a: 'It depends entirely on how deeply nested and heavily indented the original is. Typical pretty-printed API payloads shrink by 15–30% when minified. The tool shows the exact before and after byte counts along with the percentage saved, so you can see the real figure for your document.',
+  },
+  {
+    q: 'Is there a size limit?',
+    a: 'There is no hard limit imposed by the tool, but very large documents (tens of megabytes) may make the browser tab sluggish while highlighting runs, since everything is processed in a single thread. For files that large, a command-line tool such as jq is a better fit.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="JSON Formatter — Beautify, Validate &amp; Minify JSON"
+  seoDescription="Free online JSON formatter and validator. Beautify, minify, sort keys and find syntax errors with exact line numbers. Runs in your browser — nothing uploaded."
+  alsoKnownAs={['JSON beautifier', 'JSON validator', 'JSON pretty printer', 'JSON lint', 'JSON viewer']}
+>
+  <div class="calc-cards" role="region" aria-label="JSON formatter">
+
+    <div class="calc-card">
+      <p class="calc-card-title">Paste your JSON</p>
+
+      <textarea
+        id="jf-input"
+        class="input jf-textarea"
+        rows="10"
+        spellcheck="false"
+        placeholder='&#123;"name":"Ada","languages":["JS","Python"],"active":true&#125;'
+        aria-label="JSON input"></textarea>
+
+      <div class="jf-options">
+        <label class="jf-opt">
+          <span>Indent</span>
+          <select id="jf-indent" class="input jf-select" aria-label="Indentation size">
+            <option value="2" selected>2 spaces</option>
+            <option value="4">4 spaces</option>
+            <option value="tab">Tab</option>
+          </select>
+        </label>
+        <label class="jf-opt jf-opt--check">
+          <input type="checkbox" id="jf-sort" />
+          <span>Sort keys alphabetically</span>
+        </label>
+      </div>
+
+      <div class="calc-card-actions jf-actions">
+        <button class="btn btn-primary" id="jf-format">Format</button>
+        <button class="btn btn-secondary" id="jf-minify">Minify</button>
+        <button class="btn btn-secondary" id="jf-sample">Sample</button>
+        <button class="btn btn-secondary" id="jf-clear">Clear</button>
+      </div>
+    </div>
+
+    <div id="jf-message" aria-live="polite"></div>
+
+    <div class="calc-card jf-result hidden" id="jf-result">
+      <div class="jf-result-head">
+        <p class="calc-card-title" style="margin:0">Result</p>
+        <button class="btn btn-secondary jf-copy" id="jf-copy">Copy</button>
+      </div>
+
+      <div class="jf-stats" id="jf-stats"></div>
+
+      <pre class="jf-output" id="jf-output" tabindex="0" aria-label="Formatted JSON output"></pre>
+    </div>
+
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="jf-guide">
+    <h2 id="jf-guide">How to Use the JSON Formatter</h2>
+    <p>Paste any JSON document into the box above and choose <strong>Format</strong> to beautify it or <strong>Minify</strong> to compress it. If the document is invalid, you get the exact line and column of the problem along with the surrounding lines, rather than a vague parser message. Valid output is syntax-highlighted and can be copied with one click.</p>
+
+    <h3>What JSON Actually Allows</h3>
+    <p>JSON is deliberately tiny. It has exactly six value types and no syntax beyond what is needed to express them — which is why strict parsers reject so much of what people expect to work.</p>
+    <table>
+      <thead>
+        <tr><th>Type</th><th>Example</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Object</td><td><code>&#123;"key": "value"&#125;</code></td><td>Keys must be double-quoted strings</td></tr>
+        <tr><td>Array</td><td><code>[1, 2, 3]</code></td><td>Ordered, may mix types</td></tr>
+        <tr><td>String</td><td><code>"hello"</code></td><td>Double quotes only — never single</td></tr>
+        <tr><td>Number</td><td><code>42</code>, <code>-1.5e3</code></td><td>No <code>NaN</code>, <code>Infinity</code>, or leading <code>+</code></td></tr>
+        <tr><td>Boolean</td><td><code>true</code>, <code>false</code></td><td>Lowercase only</td></tr>
+        <tr><td>Null</td><td><code>null</code></td><td>Lowercase only</td></tr>
+      </tbody>
+    </table>
+
+    <h3>The Five Mistakes That Break Most JSON</h3>
+    <ul>
+      <li><strong>Trailing commas.</strong> <code>[1, 2, 3,]</code> is valid JavaScript but invalid JSON. This is by far the most common error.</li>
+      <li><strong>Single quotes.</strong> <code>&#123;'a': 1&#125;</code> must be <code>&#123;"a": 1&#125;</code>. JSON has no single-quoted strings.</li>
+      <li><strong>Unquoted keys.</strong> <code>&#123;a: 1&#125;</code> must be <code>&#123;"a": 1&#125;</code>, even though JavaScript object literals allow it.</li>
+      <li><strong>Comments.</strong> Neither <code>//</code> nor <code>/* */</code> is permitted anywhere in a JSON document.</li>
+      <li><strong>Unescaped control characters.</strong> A literal newline or tab inside a string must be written as <code>\n</code> or <code>\t</code>.</li>
+    </ul>
+
+    <h3>When to Minify</h3>
+    <p>Minified JSON is what you want on the wire — API responses, embedded configuration, and anything stored at scale. Removing indentation typically cuts 15–30% of the bytes, and that saving compounds across millions of requests. Formatted JSON is what you want while reading or diffing. Since the two parse identically, there is never a reason to keep a pretty-printed copy in production.</p>
+
+    <h3>Why Sort Keys?</h3>
+    <p>Object key order carries no meaning in JSON, so two documents can be semantically identical yet produce an enormous diff simply because their keys appear in a different order. Sorting both recursively before comparing collapses that noise and leaves only the differences that actually matter. It is the quickest way to answer "what really changed between these two API responses?"</p>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/developer/base64-encoder/">Base64 Encoder / Decoder</a> — decode Base64 payloads that contain JSON.</li>
+      <li><a href="/developer/ssl-certificate-decoder/">SSL Certificate Decoder</a> — inspect X.509 certificates in the browser.</li>
+      <li><a href="/text/word-counter/">Word &amp; Character Counter</a> — measure any block of text.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<!--
+  is:global is required: the highlighted output and the stats row are built at
+  runtime with innerHTML, so those elements never receive Astro's
+  data-astro-cid scoping attribute and scoped rules would not match them.
+  Every selector is `jf-` prefixed, which this page owns.
+-->
+<style is:global>
+  .jf-textarea {
+    width: 100%;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    resize: vertical;
+    white-space: pre;
+    overflow-wrap: normal;
+    overflow-x: auto;
+    tab-size: 2;
+  }
+
+  .jf-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    align-items: center;
+    margin-top: 1rem;
+  }
+  .jf-opt {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text);
+  }
+  .jf-opt--check { cursor: pointer; font-weight: 500; }
+  .jf-opt--check input { width: 1rem; height: 1rem; accent-color: var(--color-primary); cursor: pointer; }
+  .jf-select { width: auto; padding: 0.375rem 0.625rem; font-size: var(--text-sm); }
+
+  .jf-actions {
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  /* ── Messages ──────────────────────────────── */
+  .jf-msg {
+    border-radius: var(--radius-lg);
+    padding: 0.875rem 1.125rem;
+    font-size: var(--text-sm);
+    border: 1.5px solid;
+    margin-bottom: 0.875rem;
+  }
+  .jf-msg--ok   { background: #D1FAE5; border-color: #6EE7B7; color: #065F46; }
+  .jf-msg--err  { background: #FEE2E2; border-color: #FCA5A5; color: #991B1B; }
+  [data-theme="dark"] .jf-msg--ok  { background: #022C22; border-color: #065F46; color: #6EE7B7; }
+  [data-theme="dark"] .jf-msg--err { background: #450A0A; border-color: #7F1D1D; color: #FCA5A5; }
+  .jf-msg strong { display: block; margin-bottom: 0.3125rem; }
+
+  .jf-snippet {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-xs);
+    line-height: 1.6;
+    margin-top: 0.625rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--radius-md);
+    background: rgba(0, 0, 0, .18);
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  /* ── Result ────────────────────────────────── */
+  .jf-result-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+  .jf-copy { padding: 0.375rem 0.875rem; font-size: var(--text-sm); }
+
+  .jf-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  .jf-stat {
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 0.375rem 0.625rem;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+  }
+  .jf-stat b {
+    color: var(--color-text);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .jf-output {
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.125rem;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-sm);
+    line-height: 1.65;
+    overflow-x: auto;
+    max-height: 32rem;
+    overflow-y: auto;
+    white-space: pre;
+    color: var(--color-text);
+    tab-size: 2;
+  }
+
+  /* Syntax highlighting — tuned for both themes */
+  .jf-key   { color: #0369A1; font-weight: 600; }
+  .jf-str   { color: #047857; }
+  .jf-num   { color: #B45309; }
+  .jf-bool  { color: #7C3AED; font-weight: 600; }
+  .jf-null  { color: #9CA3AF; font-style: italic; }
+  [data-theme="dark"] .jf-key  { color: #7DD3FC; }
+  [data-theme="dark"] .jf-str  { color: #6EE7B7; }
+  [data-theme="dark"] .jf-num  { color: #FCD34D; }
+  [data-theme="dark"] .jf-bool { color: #C4B5FD; }
+  [data-theme="dark"] .jf-null { color: #6B7280; }
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  const inputEl = $('jf-input') as HTMLTextAreaElement;
+  const indentEl = $('jf-indent') as HTMLSelectElement;
+  const sortEl = $('jf-sort') as HTMLInputElement;
+  const msgEl = $('jf-message');
+  const resultEl = $('jf-result');
+  const outputEl = $('jf-output');
+  const statsEl = $('jf-stats');
+
+  const esc = (s: string) =>
+    s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+  /** Recursively reorder object keys; arrays keep their order. */
+  function sortKeys(v: unknown): unknown {
+    if (Array.isArray(v)) return v.map(sortKeys);
+    if (v && typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      return Object.keys(o).sort().reduce((acc, k) => {
+        acc[k] = sortKeys(o[k]);
+        return acc;
+      }, {} as Record<string, unknown>);
+    }
+    return v;
+  }
+
+  /** Character-wise tokeniser — safe against injection because every token is escaped. */
+  function highlight(s: string): string {
+    let html = '';
+    let i = 0;
+    while (i < s.length) {
+      const c = s[i];
+      if (c === '"') {
+        let j = i + 1;
+        while (j < s.length) {
+          if (s[j] === '\\') { j += 2; continue; }
+          if (s[j] === '"') { j++; break; }
+          j++;
+        }
+        const tok = s.slice(i, j);
+        let k = j;
+        while (k < s.length && /\s/.test(s[k])) k++;
+        html += `<span class="jf-${s[k] === ':' ? 'key' : 'str'}">${esc(tok)}</span>`;
+        i = j;
+      } else if (c === '-' || (c >= '0' && c <= '9')) {
+        let j = i;
+        while (j < s.length && /[-+.eE0-9]/.test(s[j])) j++;
+        html += `<span class="jf-num">${esc(s.slice(i, j))}</span>`;
+        i = j;
+      } else if (s.startsWith('true', i) || s.startsWith('false', i)) {
+        const t = s.startsWith('true', i) ? 'true' : 'false';
+        html += `<span class="jf-bool">${t}</span>`;
+        i += t.length;
+      } else if (s.startsWith('null', i)) {
+        html += '<span class="jf-null">null</span>';
+        i += 4;
+      } else {
+        html += esc(c);
+        i++;
+      }
+    }
+    return html;
+  }
+
+  function countStats(v: unknown): { keys: number; depth: number; arrays: number; objects: number } {
+    let keys = 0, arrays = 0, objects = 0, depth = 0;
+    const walk = (node: unknown, d: number) => {
+      if (d > depth) depth = d;
+      if (Array.isArray(node)) {
+        arrays++;
+        node.forEach((x) => walk(x, d + 1));
+      } else if (node && typeof node === 'object') {
+        objects++;
+        for (const k of Object.keys(node as object)) {
+          keys++;
+          walk((node as Record<string, unknown>)[k], d + 1);
+        }
+      }
+    };
+    walk(v, 1);
+    return { keys, depth, arrays, objects };
+  }
+
+  const bytes = (s: string) => new TextEncoder().encode(s).length;
+
+  function fmtBytes(n: number): string {
+    if (n < 1024) return `${n} B`;
+    if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / 1048576).toFixed(2)} MB`;
+  }
+
+  /** Build a line/column error report with surrounding source context. */
+  function errorReport(src: string, err: unknown): string {
+    const message = err instanceof Error ? err.message : String(err);
+    const posMatch = message.match(/position (\d+)/);
+    let where = '';
+    let snippet = '';
+
+    if (posMatch) {
+      const pos = Math.min(parseInt(posMatch[1], 10), src.length);
+      const before = src.slice(0, pos);
+      const line = before.split('\n').length;
+      const col = pos - before.lastIndexOf('\n');
+      where = ` at line ${line}, column ${col}`;
+
+      const lines = src.split('\n');
+      const from = Math.max(0, line - 3);
+      const parts: string[] = [];
+      for (let i = from; i < Math.min(lines.length, line); i++) {
+        const num = String(i + 1).padStart(4, ' ');
+        parts.push(`${num} | ${esc(lines[i])}`);
+        if (i === line - 1) parts.push(`     | ${' '.repeat(Math.max(0, col - 1))}^`);
+      }
+      snippet = `<div class="jf-snippet">${parts.join('\n')}</div>`;
+    }
+
+    const clean = message.replace(/^JSON\.parse: /, '').replace(/ in JSON at position \d+.*$/, '');
+    return `<div class="jf-msg jf-msg--err"><strong>Invalid JSON${esc(where)}</strong>${esc(clean)}${snippet}</div>`;
+  }
+
+  function indentValue(): string | number {
+    const v = indentEl.value;
+    return v === 'tab' ? '\t' : parseInt(v, 10);
+  }
+
+  function run(minify: boolean) {
+    const src = inputEl.value.trim();
+    if (!src) {
+      msgEl.innerHTML = '<div class="jf-msg jf-msg--err"><strong>Nothing to process</strong>Paste some JSON first, or load the sample.</div>';
+      resultEl.classList.add('hidden');
+      return;
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(src);
+    } catch (err) {
+      msgEl.innerHTML = errorReport(src, err);
+      resultEl.classList.add('hidden');
+      return;
+    }
+
+    if (sortEl.checked) parsed = sortKeys(parsed);
+
+    const output = minify
+      ? JSON.stringify(parsed)
+      : JSON.stringify(parsed, null, indentValue());
+
+    const srcBytes = bytes(src);
+    const outBytes = bytes(output);
+    const minBytes = bytes(JSON.stringify(parsed));
+    const s = countStats(parsed);
+    const saved = srcBytes > 0 ? Math.round(((srcBytes - minBytes) / srcBytes) * 100) : 0;
+
+    msgEl.innerHTML = '<div class="jf-msg jf-msg--ok"><strong>Valid JSON</strong>Parsed successfully with no errors.</div>';
+
+    statsEl.innerHTML = [
+      `Input <b>${fmtBytes(srcBytes)}</b>`,
+      `Output <b>${fmtBytes(outBytes)}</b>`,
+      `Minified <b>${fmtBytes(minBytes)}</b>`,
+      `Saved by minifying <b>${saved}%</b>`,
+      `Keys <b>${s.keys}</b>`,
+      `Max depth <b>${s.depth}</b>`,
+      `Objects <b>${s.objects}</b>`,
+      `Arrays <b>${s.arrays}</b>`,
+      `Lines <b>${output.split('\n').length}</b>`,
+    ].map((t) => `<span class="jf-stat">${t}</span>`).join('');
+
+    outputEl.innerHTML = highlight(output);
+    outputEl.dataset.raw = output;
+    resultEl.classList.remove('hidden');
+  }
+
+  $('jf-format').addEventListener('click', () => run(false));
+  $('jf-minify').addEventListener('click', () => run(true));
+
+  $('jf-clear').addEventListener('click', () => {
+    inputEl.value = '';
+    msgEl.innerHTML = '';
+    resultEl.classList.add('hidden');
+    inputEl.focus();
+  });
+
+  $('jf-copy').addEventListener('click', async () => {
+    const raw = outputEl.dataset.raw ?? '';
+    const btn = $('jf-copy');
+    try {
+      await navigator.clipboard.writeText(raw);
+      btn.textContent = 'Copied';
+    } catch {
+      btn.textContent = 'Press Ctrl+C';
+    }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+  });
+
+  const SAMPLE = `{"id":42,"name":"Ada Lovelace","active":true,"score":99.5,"tags":["engineer","mathematician"],"address":{"city":"London","postcode":"SW1A 1AA","country":"GB"},"projects":[{"title":"Analytical Engine","year":1843,"published":null}],"meta":{"created":"1815-12-10T00:00:00Z","verified":false}}`;
+
+  $('jf-sample').addEventListener('click', () => {
+    inputEl.value = SAMPLE;
+    run(false);
+  });
+
+  // Re-run automatically when an option changes and a result is already shown
+  [indentEl, sortEl].forEach((el) =>
+    el.addEventListener('change', () => {
+      if (!resultEl.classList.contains('hidden')) run(false);
+    })
+  );
+</script>

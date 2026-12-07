@@ -20,9 +20,9 @@ source of truth in [`src/data/tools.ts`](src/data/tools.ts).
 
 - **Categories:** 9
 - **Tools registered:** 26
-- **Tools live (ready):** 22
-- **Tools planned:** 4
-- **Built pages:** 35
+- **Tools live (ready):** 24
+- **Tools planned:** 2
+- **Built pages:** 37
 
 ---
 
@@ -113,8 +113,8 @@ Handy tools for developers.
 | Tool | Slug | Status | Description |
 |------|------|--------|-------------|
 | SSL Certificate Decoder | `ssl-certificate-decoder` | ✅ ⭐ 🆕 | Decode X.509 certificates (PEM/DER) fully client-side — domains, issuer, expiry, key, extensions, fingerprints. |
-| JSON Formatter | `json-formatter` | 🚧 | Format, validate, and minify JSON. |
-| Base64 Encoder / Decoder | `base64-encoder` | 🚧 | Encode text to Base64 and decode back. |
+| JSON Formatter | `json-formatter` | ✅ ⭐ 🆕 | Beautify, validate and minify JSON with syntax highlighting, key sorting and precise error locations. |
+| Base64 Encoder / Decoder | `base64-encoder` | ✅ ⭐ 🆕 | Unicode-safe Base64 and base64url, MIME wrapping, plus file-to-data-URI encoding. |
 
 ---
 

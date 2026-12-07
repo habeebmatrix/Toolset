@@ -1,0 +1,519 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'base64-encoder')!;
+
+const faqs = [
+  {
+    q: 'Is Base64 encryption?',
+    a: 'No — and this is the single most important thing to understand about it. Base64 is an encoding, not encryption. Anyone can decode it instantly with no key, exactly as this page does. Never use Base64 to protect passwords, tokens, or personal data; it only makes binary data safe to carry through text-only channels.',
+  },
+  {
+    q: 'Does this work with emoji and non-English text?',
+    a: 'Yes. The text is converted to UTF-8 bytes before encoding, so emoji, accented characters, Arabic, Chinese, and every other script round-trip correctly. Many naive Base64 tools use the browser\'s raw btoa function, which throws an error on any character above U+00FF — this one does not.',
+  },
+  {
+    q: 'What is URL-safe Base64 (base64url)?',
+    a: 'Standard Base64 uses + and / which have reserved meanings in URLs, and = padding which often needs escaping. The URL-safe variant from RFC 4648 §5 replaces + with - and / with _, and usually drops the padding. It is what JSON Web Tokens, OAuth, and most modern APIs use.',
+  },
+  {
+    q: 'Why does my Base64 string fail to decode?',
+    a: 'Usually the string is truncated, has had characters mangled by copy-and-paste, or is URL-safe Base64 being decoded as standard. This tool automatically accepts both variants, ignores whitespace and newlines, and restores missing padding — so a failure here normally means the data itself is genuinely incomplete or corrupt.',
+  },
+  {
+    q: 'What is a data URI and when should I use one?',
+    a: 'A data URI embeds a file directly in your HTML or CSS as Base64 text, so no separate HTTP request is needed. It is useful for small icons, fonts, and inline email images. Be aware that Base64 inflates size by about 33%, so it is counterproductive for anything beyond roughly 5–10 KB.',
+  },
+  {
+    q: 'How much larger does Base64 make my data?',
+    a: 'Exactly one third larger, plus padding. Base64 represents every 3 bytes of input as 4 ASCII characters, giving a 4:3 ratio — so 300 KB of binary becomes about 400 KB of text. The tool shows the precise before and after sizes and the overhead percentage.',
+  },
+  {
+    q: 'Are my files uploaded when I encode them?',
+    a: 'No. Files are read locally using the browser\'s FileReader API and encoded in memory. Nothing is transmitted, which means you can safely encode private images, certificates, or documents without them ever leaving your device.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="Base64 Encoder &amp; Decoder — Text, Files, Data URIs"
+  seoDescription="Free Base64 encoder and decoder with full Unicode support, URL-safe base64url, line wrapping and file-to-data-URI. Runs in your browser — nothing uploaded."
+  alsoKnownAs={['Base64 converter', 'base64url encoder', 'Image to Base64', 'Data URI generator', 'Base64 to text']}
+>
+  <div class="calc-cards" role="region" aria-label="Base64 encoder and decoder">
+
+    <div class="calc-card">
+      <div class="b64-mode" role="group" aria-label="Mode">
+        <button class="b64-mode-btn active" id="b64-mode-enc" aria-pressed="true">Encode to Base64</button>
+        <button class="b64-mode-btn" id="b64-mode-dec" aria-pressed="false">Decode from Base64</button>
+      </div>
+
+      <label class="b64-label" for="b64-input" id="b64-input-label">Text to encode</label>
+      <textarea
+        id="b64-input"
+        class="input b64-textarea"
+        rows="6"
+        spellcheck="false"
+        placeholder="Type or paste text here…"
+        aria-label="Input"></textarea>
+
+      <div class="b64-options" id="b64-options">
+        <label class="b64-opt">
+          <input type="checkbox" id="b64-urlsafe" />
+          <span>URL-safe (base64url)</span>
+        </label>
+        <label class="b64-opt" id="b64-wrap-opt">
+          <input type="checkbox" id="b64-wrap" />
+          <span>Wrap lines at 76 chars (MIME)</span>
+        </label>
+      </div>
+
+      <div class="calc-card-actions b64-actions">
+        <button class="btn btn-primary" id="b64-run">Encode</button>
+        <button class="btn btn-secondary" id="b64-swap">Use output as input</button>
+        <button class="btn btn-secondary" id="b64-clear">Clear</button>
+      </div>
+
+      <p class="b64-msg hidden" id="b64-msg" role="status"></p>
+    </div>
+
+    <div class="calc-card">
+      <div class="b64-result-head">
+        <label class="b64-label" for="b64-output" style="margin:0" id="b64-output-label">Base64 output</label>
+        <button class="btn btn-secondary b64-copy" id="b64-copy">Copy</button>
+      </div>
+      <textarea
+        id="b64-output"
+        class="input b64-textarea"
+        rows="6"
+        readonly
+        spellcheck="false"
+        placeholder="Output appears here…"
+        aria-label="Output"></textarea>
+      <div class="b64-stats" id="b64-stats"></div>
+    </div>
+
+    <!-- File encoding -->
+    <div class="calc-card">
+      <p class="calc-card-title">Encode a file to Base64 or a data URI</p>
+      <div class="b64-drop" id="b64-drop" tabindex="0" role="button" aria-label="Drop a file here or click to browse">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" class="b64-drop-icon">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <p class="b64-drop-title">Drag &amp; drop a file</p>
+        <p class="b64-drop-sub">or click to browse — images, fonts, PDFs, anything</p>
+        <input type="file" id="b64-file" hidden />
+      </div>
+      <div class="b64-file-out hidden" id="b64-file-out">
+        <div class="b64-file-head">
+          <span id="b64-file-name" class="b64-file-name"></span>
+          <div class="b64-file-btns">
+            <button class="btn btn-secondary b64-copy" id="b64-copy-raw">Copy Base64</button>
+            <button class="btn btn-secondary b64-copy" id="b64-copy-uri">Copy data URI</button>
+          </div>
+        </div>
+        <div class="b64-preview hidden" id="b64-preview"></div>
+        <textarea id="b64-file-b64" class="input b64-textarea" rows="4" readonly spellcheck="false" aria-label="File Base64 output"></textarea>
+      </div>
+    </div>
+
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="b64-guide">
+    <h2 id="b64-guide">How Base64 Works</h2>
+    <p>Base64 takes arbitrary binary data and represents it using only 64 printable ASCII characters: <code>A–Z</code>, <code>a–z</code>, <code>0–9</code>, plus <code>+</code> and <code>/</code>, with <code>=</code> as padding. It reads the input three bytes (24 bits) at a time and splits those 24 bits into four 6-bit groups, each of which maps to one character. That 3-to-4 expansion is why Base64 output is always about 33% larger than the input.</p>
+    <p>The purpose is transport, not secrecy. Email, JSON, XML, HTML attributes, and URLs are all text channels that mangle or reject raw binary. Base64 lets you push an image, a certificate, or an encrypted blob through them unharmed.</p>
+
+    <h3>Standard vs URL-Safe Base64</h3>
+    <table>
+      <thead>
+        <tr><th></th><th>Standard (RFC 4648 §4)</th><th>URL-safe (RFC 4648 §5)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Character 62</td><td><code>+</code></td><td><code>-</code></td></tr>
+        <tr><td>Character 63</td><td><code>/</code></td><td><code>_</code></td></tr>
+        <tr><td>Padding</td><td><code>=</code> required</td><td>Usually omitted</td></tr>
+        <tr><td>Safe in a URL</td><td>No — needs escaping</td><td>Yes</td></tr>
+        <tr><td>Typical use</td><td>Email, data URIs, PEM</td><td>JWTs, OAuth, query strings</td></tr>
+      </tbody>
+    </table>
+    <p>The decoder here accepts both forms automatically, so you never need to know which variant produced a string before pasting it.</p>
+
+    <h3>Base64 Is Not Security</h3>
+    <p>It is worth repeating, because it causes real breaches: Base64 provides no confidentiality whatsoever. A Base64-encoded password is a plaintext password with extra steps. The same applies to the payload of a JSON Web Token — the <code>eyJ…</code> section is merely Base64url-encoded JSON that anyone can read. JWTs are <em>signed</em>, which proves they have not been tampered with, but they are not <em>encrypted</em>, so never put secrets in one.</p>
+
+    <h3>Unicode and the btoa Trap</h3>
+    <p>JavaScript's built-in <code>btoa()</code> only accepts characters in the range U+0000–U+00FF, so it throws an exception on any emoji, accented letter, or non-Latin script. The correct approach — used here — is to convert the string to UTF-8 bytes first and encode those bytes. If you have ever seen a Base64 tool fail with "The string to be encoded contains characters outside of the Latin1 range", this is why.</p>
+
+    <h3>When to Use Data URIs</h3>
+    <ul>
+      <li><strong>Good:</strong> small inline icons, email images that must not hotlink, tiny fonts, placeholder graphics.</li>
+      <li><strong>Bad:</strong> anything above roughly 10 KB — the 33% size penalty and the loss of browser caching outweigh the saved request.</li>
+      <li><strong>Never:</strong> large photos or video. Serve those as ordinary files.</li>
+    </ul>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/developer/json-formatter/">JSON Formatter</a> — tidy up JSON you have just decoded from Base64.</li>
+      <li><a href="/developer/ssl-certificate-decoder/">SSL Certificate Decoder</a> — PEM certificates are Base64-encoded DER.</li>
+      <li><a href="/text/case-converter/">Text Case Converter</a> — transform text before or after encoding.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<style>
+  .b64-mode {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    background: var(--color-bg-secondary);
+    padding: 0.3125rem;
+    border-radius: var(--radius-lg);
+    margin-bottom: 1.25rem;
+  }
+  .b64-mode-btn {
+    flex: 1;
+    min-width: 10rem;
+    padding: 0.5rem 0.875rem;
+    border: none;
+    background: transparent;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    border-radius: calc(var(--radius-lg) - 3px);
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .b64-mode-btn.active {
+    background: var(--color-bg-card);
+    color: var(--color-primary);
+    box-shadow: 0 1px 3px rgba(0,0,0,.1);
+  }
+
+  .b64-label {
+    display: block;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text);
+    margin-bottom: 0.4375rem;
+  }
+
+  .b64-textarea {
+    width: 100%;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    resize: vertical;
+    word-break: break-all;
+  }
+
+  .b64-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    margin-top: 1rem;
+  }
+  .b64-opt {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: var(--text-sm);
+    color: var(--color-text);
+    cursor: pointer;
+  }
+  .b64-opt input { width: 1rem; height: 1rem; accent-color: var(--color-primary); cursor: pointer; }
+
+  .b64-actions {
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .b64-msg {
+    margin-top: 0.875rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-lg);
+    font-size: var(--text-sm);
+    border: 1.5px solid;
+  }
+  .b64-msg--err  { background: #FEE2E2; border-color: #FCA5A5; color: #991B1B; }
+  .b64-msg--warn { background: #FEF3C7; border-color: #FCD34D; color: #92400E; }
+  [data-theme="dark"] .b64-msg--err  { background: #450A0A; border-color: #7F1D1D; color: #FCA5A5; }
+  [data-theme="dark"] .b64-msg--warn { background: #451A03; border-color: #78350F; color: #FDE68A; }
+
+  .b64-result-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.4375rem;
+  }
+  .b64-copy { padding: 0.3125rem 0.75rem; font-size: var(--text-xs); }
+
+  .b64-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.875rem;
+  }
+  .b64-stat {
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 0.375rem 0.625rem;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+  }
+  .b64-stat b { color: var(--color-text); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* File drop */
+  .b64-drop {
+    border: 2px dashed var(--color-border);
+    border-radius: var(--radius-xl);
+    padding: 1.75rem 1.25rem;
+    text-align: center;
+    cursor: pointer;
+    background: var(--color-bg-secondary);
+    transition: border-color .15s, background .15s;
+  }
+  .b64-drop:hover, .b64-drop:focus-visible { border-color: var(--color-primary); }
+  .b64-drop.dragging { border-color: var(--color-primary); background: var(--color-primary-light); }
+  .b64-drop-icon { width: 2rem; height: 2rem; color: var(--color-primary); margin-bottom: 0.4375rem; }
+  .b64-drop-title { font-weight: 700; color: var(--color-text); }
+  .b64-drop-sub { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 0.25rem; }
+
+  .b64-file-out { margin-top: 1.25rem; }
+  .b64-file-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.625rem;
+  }
+  .b64-file-name {
+    font-size: var(--text-sm); font-weight: 700; color: var(--color-text);
+    word-break: break-all;
+  }
+  .b64-file-btns { display: flex; gap: 0.375rem; flex-wrap: wrap; }
+
+  .b64-preview { margin-bottom: 0.75rem; }
+  .b64-preview img {
+    max-width: 100%;
+    max-height: 12rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border);
+  }
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  const inputEl  = $('b64-input') as HTMLTextAreaElement;
+  const outputEl = $('b64-output') as HTMLTextAreaElement;
+  const urlSafeEl = $('b64-urlsafe') as HTMLInputElement;
+  const wrapEl    = $('b64-wrap') as HTMLInputElement;
+  const msgEl     = $('b64-msg');
+  const statsEl   = $('b64-stats');
+
+  let mode: 'encode' | 'decode' = 'encode';
+
+  // ── Unicode-safe Base64 ───────────────────────────────────────
+  // btoa() rejects anything above U+00FF, so go via UTF-8 bytes.
+  function bytesToB64(bytes: Uint8Array): string {
+    let bin = '';
+    const CHUNK = 0x8000; // avoid blowing the argument limit on big inputs
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+    }
+    return btoa(bin);
+  }
+
+  function b64ToBytes(b64: string): Uint8Array {
+    // Accept both standard and URL-safe alphabets, ignore whitespace,
+    // and restore any padding that was stripped.
+    let s = b64.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+    if (s.length % 4 === 1) throw new Error('Invalid Base64 length');
+    while (s.length % 4) s += '=';
+    const bin = atob(s);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  const toUrlSafe = (s: string) => s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const wrap76 = (s: string) => s.replace(/(.{76})/g, '$1\n').trim();
+
+  function showMsg(text: string, kind: 'err' | 'warn') {
+    msgEl.textContent = text;
+    msgEl.className = `b64-msg b64-msg--${kind}`;
+  }
+  const hideMsg = () => { msgEl.className = 'b64-msg hidden'; msgEl.textContent = ''; };
+
+  function fmtBytes(n: number): string {
+    if (n < 1024) return `${n} B`;
+    if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / 1048576).toFixed(2)} MB`;
+  }
+
+  function setStats(inLen: number, outLen: number) {
+    const pct = inLen > 0 ? Math.round(((outLen - inLen) / inLen) * 100) : 0;
+    statsEl.innerHTML = [
+      `Input <b>${fmtBytes(inLen)}</b>`,
+      `Output <b>${fmtBytes(outLen)}</b>`,
+      `${pct >= 0 ? 'Overhead' : 'Reduction'} <b>${Math.abs(pct)}%</b>`,
+    ].map((t) => `<span class="b64-stat">${t}</span>`).join('');
+  }
+
+  function convert() {
+    hideMsg();
+    const src = inputEl.value;
+    if (!src.trim()) {
+      outputEl.value = '';
+      statsEl.innerHTML = '';
+      return;
+    }
+
+    if (mode === 'encode') {
+      const bytes = new TextEncoder().encode(src);
+      let out = bytesToB64(bytes);
+      if (urlSafeEl.checked) out = toUrlSafe(out);
+      if (wrapEl.checked) out = wrap76(out);
+      outputEl.value = out;
+      setStats(bytes.length, new TextEncoder().encode(out).length);
+    } else {
+      try {
+        const bytes = b64ToBytes(src);
+        let text: string;
+        try {
+          text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        } catch {
+          // Valid Base64, but the bytes are not text — show hex instead.
+          const hex = Array.from(bytes.subarray(0, 512))
+            .map((b) => b.toString(16).padStart(2, '0')).join(' ');
+          outputEl.value = hex + (bytes.length > 512 ? '\n… truncated' : '');
+          setStats(new TextEncoder().encode(src).length, bytes.length);
+          showMsg(
+            `Decoded ${bytes.length} bytes, but they are not valid UTF-8 text — this looks like binary data. Showing the first bytes as hex.`,
+            'warn'
+          );
+          return;
+        }
+        outputEl.value = text;
+        setStats(new TextEncoder().encode(src).length, bytes.length);
+      } catch {
+        outputEl.value = '';
+        statsEl.innerHTML = '';
+        showMsg('Not valid Base64. Check for missing or mangled characters — whitespace and URL-safe variants are handled automatically.', 'err');
+      }
+    }
+  }
+
+  function setMode(next: 'encode' | 'decode') {
+    mode = next;
+    const enc = next === 'encode';
+    $('b64-mode-enc').classList.toggle('active', enc);
+    $('b64-mode-enc').setAttribute('aria-pressed', String(enc));
+    $('b64-mode-dec').classList.toggle('active', !enc);
+    $('b64-mode-dec').setAttribute('aria-pressed', String(!enc));
+
+    $('b64-input-label').textContent = enc ? 'Text to encode' : 'Base64 to decode';
+    $('b64-output-label').textContent = enc ? 'Base64 output' : 'Decoded text';
+    inputEl.placeholder = enc ? 'Type or paste text here…' : 'Paste Base64 here…';
+    $('b64-run').textContent = enc ? 'Encode' : 'Decode';
+    $('b64-wrap-opt').classList.toggle('hidden', !enc);
+    convert();
+  }
+
+  // ── Events ────────────────────────────────────────────────────
+  $('b64-mode-enc').addEventListener('click', () => setMode('encode'));
+  $('b64-mode-dec').addEventListener('click', () => setMode('decode'));
+  $('b64-run').addEventListener('click', convert);
+  inputEl.addEventListener('input', convert);
+  [urlSafeEl, wrapEl].forEach((el) => el.addEventListener('change', convert));
+
+  $('b64-swap').addEventListener('click', () => {
+    if (!outputEl.value) return;
+    inputEl.value = outputEl.value;
+    setMode(mode === 'encode' ? 'decode' : 'encode');
+  });
+
+  $('b64-clear').addEventListener('click', () => {
+    inputEl.value = '';
+    outputEl.value = '';
+    statsEl.innerHTML = '';
+    hideMsg();
+    inputEl.focus();
+  });
+
+  async function copyFrom(text: string, btn: HTMLElement, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = 'Copied';
+    } catch {
+      btn.textContent = 'Press Ctrl+C';
+    }
+    setTimeout(() => { btn.textContent = label; }, 1600);
+  }
+
+  $('b64-copy').addEventListener('click', () => copyFrom(outputEl.value, $('b64-copy'), 'Copy'));
+
+  // ── File → Base64 / data URI ──────────────────────────────────
+  const dropEl = $('b64-drop');
+  const fileEl = $('b64-file') as HTMLInputElement;
+  const fileOut = $('b64-file-out');
+  const fileB64El = $('b64-file-b64') as HTMLTextAreaElement;
+  let currentDataUri = '';
+
+  function handleFile(file: File) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const bytes = new Uint8Array(reader.result as ArrayBuffer);
+      const b64 = bytesToB64(bytes);
+      const mime = file.type || 'application/octet-stream';
+      currentDataUri = `data:${mime};base64,${b64}`;
+
+      $('b64-file-name').textContent = `${file.name} · ${fmtBytes(bytes.length)} → ${fmtBytes(b64.length)} Base64`;
+      fileB64El.value = b64;
+      fileOut.classList.remove('hidden');
+
+      const preview = $('b64-preview');
+      preview.replaceChildren();
+      if (file.type.startsWith('image/')) {
+        const img = document.createElement('img');
+        img.src = currentDataUri;
+        img.alt = file.name;
+        preview.appendChild(img);
+        preview.classList.remove('hidden');
+      } else {
+        preview.classList.add('hidden');
+      }
+    };
+    reader.onerror = () => showMsg('Could not read that file.', 'err');
+    reader.readAsArrayBuffer(file);
+  }
+
+  dropEl.addEventListener('click', () => fileEl.click());
+  dropEl.addEventListener('keydown', (e) => {
+    const k = (e as KeyboardEvent).key;
+    if (k === 'Enter' || k === ' ') { e.preventDefault(); fileEl.click(); }
+  });
+  fileEl.addEventListener('change', () => {
+    if (fileEl.files?.[0]) handleFile(fileEl.files[0]);
+  });
+  ['dragenter', 'dragover'].forEach((ev) =>
+    dropEl.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dropEl.classList.add('dragging'); })
+  );
+  ['dragleave', 'drop'].forEach((ev) =>
+    dropEl.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dropEl.classList.remove('dragging'); })
+  );
+  dropEl.addEventListener('drop', (e) => {
+    const f = (e as DragEvent).dataTransfer?.files?.[0];
+    if (f) handleFile(f);
+  });
+
+  $('b64-copy-raw').addEventListener('click', () => copyFrom(fileB64El.value, $('b64-copy-raw'), 'Copy Base64'));
+  $('b64-copy-uri').addEventListener('click', () => copyFrom(currentDataUri, $('b64-copy-uri'), 'Copy data URI'));
+
+  setMode('encode');
+</script>
