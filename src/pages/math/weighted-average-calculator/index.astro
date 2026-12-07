@@ -1,0 +1,292 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'weighted-average-calculator')!;
+
+const faqs = [
+  {
+    q: 'What is a weighted average?',
+    a: 'An average where some values count for more than others. Instead of adding everything up and dividing by the count, each value is multiplied by its weight, those products are added together, and the total is divided by the sum of the weights. It is the right average whenever the things you are averaging are not equally important.',
+  },
+  {
+    q: 'When should I use a weighted average instead of a normal one?',
+    a: 'Whenever the items differ in size or importance. A final exam worth 50% of a grade should not count the same as a quiz worth 5%. A 4.8-star rating from 2,000 reviews should not count the same as a 5.0 from three. If you averaged those plainly you would get a misleading answer.',
+  },
+  {
+    q: 'Do the weights have to add up to 100?',
+    a: 'No. Weights can be any positive numbers — percentages, credit hours, pound amounts, review counts, or arbitrary importance scores. The calculator divides by whatever the weights total, so 2, 3 and 5 gives exactly the same result as 20%, 30% and 50%.',
+  },
+  {
+    q: 'What does the "contribution" column mean?',
+    a: 'It shows how many points of the final answer each row is responsible for, and what share of the total that represents. It makes it obvious which items are actually driving the result — often a single heavily weighted row accounts for most of the outcome.',
+  },
+  {
+    q: 'Can I use it for course grades?',
+    a: 'Yes, that is one of the most common uses. Enter each assessment score as the value and its percentage of the course as the weight. If some assessments are still outstanding, enter only the completed ones — the calculator divides by the weights you supplied, so you will see your average so far rather than an artificially low total.',
+  },
+  {
+    q: 'Can weights be zero or negative?',
+    a: 'A zero weight is allowed and simply excludes that row from the result, which is handy for temporarily ignoring an item. Negative weights are rejected, because a weighted average is not meaningful when something counts a negative amount.',
+  },
+  {
+    q: 'Why does the plain average differ so much from the weighted one?',
+    a: 'Because the plain average treats every row as equally important. The bigger the spread between your weights, the further the two numbers drift apart. Seeing both side by side is a quick sanity check that you have entered the weights the right way round.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="Weighted Average Calculator — With Working Shown"
+  seoDescription="Calculate a weighted average for grades, review scores or any weighted decision. See each item's contribution and compare against the plain average."
+  alsoKnownAs={['Weighted mean calculator', 'Weighted grade calculator', 'Weighted score calculator']}
+>
+  <div class="calc-cards" role="region" aria-label="Weighted average calculator">
+
+    <div class="calc-card">
+      <p class="calc-card-title">Values and weights</p>
+      <div class="wa-head">
+        <span>Label (optional)</span><span>Value</span><span>Weight</span><span></span>
+      </div>
+      <div id="wa-rows"></div>
+      <div class="calc-card-actions wa-actions">
+        <button class="btn btn-secondary" id="wa-add">Add row</button>
+        <select id="wa-preset" class="input wa-preset" aria-label="Load an example">
+          <option value="">Load an example…</option>
+          <option value="grades">Course grades</option>
+          <option value="reviews">Product review scores</option>
+          <option value="decision">Weighted decision score</option>
+        </select>
+        <button class="btn btn-secondary" id="wa-clear">Clear</button>
+      </div>
+    </div>
+
+    <div id="wa-out" aria-live="polite"></div>
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="wa-guide">
+    <h2 id="wa-guide">How a Weighted Average Works</h2>
+    <p>A plain average assumes everything counts the same. A weighted average does not. Multiply each value by its weight, add up those products, then divide by the total of the weights:</p>
+    <p><code>weighted average = Σ(value × weight) ÷ Σ(weight)</code></p>
+    <p>If every weight is identical this collapses back into the ordinary average, which is a useful way to remember that the plain mean is just the special case where nothing is more important than anything else.</p>
+
+    <h3>A Worked Example</h3>
+    <p>Suppose a course is assessed as coursework 30%, a mid-term 20% and a final exam 50%, and you score 80, 65 and 72.</p>
+    <table>
+      <thead><tr><th>Assessment</th><th>Score</th><th>Weight</th><th>Contribution</th></tr></thead>
+      <tbody>
+        <tr><td>Coursework</td><td>80</td><td>30</td><td>80 × 30 = 2400</td></tr>
+        <tr><td>Mid-term</td><td>65</td><td>20</td><td>65 × 20 = 1300</td></tr>
+        <tr><td>Final exam</td><td>72</td><td>50</td><td>72 × 50 = 3600</td></tr>
+        <tr><td colspan="2"><strong>Total</strong></td><td><strong>100</strong></td><td><strong>7300</strong></td></tr>
+      </tbody>
+    </table>
+    <p>7300 ÷ 100 = <strong>73</strong>. The plain average of 80, 65 and 72 would have been 72.3 — close here, but the gap widens quickly when the weights are less even.</p>
+
+    <h3>Where It Matters in Practice</h3>
+    <ul>
+      <li><strong>Course grades.</strong> Each assessment carries a different percentage of the final mark.</li>
+      <li><strong>Review scores.</strong> Averaging star ratings without weighting by the number of reviews gives a three-review product the same say as a three-thousand-review one.</li>
+      <li><strong>Buying decisions.</strong> Score each option on price, quality and convenience, then weight those criteria by how much you actually care about each.</li>
+      <li><strong>Cost averaging.</strong> If you bought shares or stock at different prices and quantities, your true average cost is weighted by quantity, not a plain average of the prices.</li>
+      <li><strong>Survey results.</strong> Responses from groups of different sizes need weighting to represent the whole population fairly.</li>
+    </ul>
+
+    <h3>The Mistake People Make</h3>
+    <p>The most common error is averaging averages. If one class of 30 students scores 70 and another class of 10 scores 90, the combined average is <em>not</em> 80 — it is (70 × 30 + 90 × 10) ÷ 40 = 75. Whenever you combine groups of different sizes, weight by the group size.</p>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/math/average-calculator/">Average Calculator</a> — mean, median, mode and range when everything counts equally.</li>
+      <li><a href="/math/percentage-calculator/">Percentage Calculator</a> — convert scores to and from percentages.</li>
+      <li><a href="/math/fraction-calculator/">Fraction Calculator</a> — for weights expressed as fractions.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<!-- is:global — rows and results are built at runtime with innerHTML, so Astro's
+     scoped data-astro-cid attribute never reaches them. Selectors are `wa-` prefixed. -->
+<style is:global>
+  .wa-head, .wa-row {
+    display:grid; grid-template-columns:1fr 6rem 6rem 2rem; gap:.5rem; align-items:center;
+  }
+  .wa-head {
+    font-size:var(--text-xs); font-weight:700; letter-spacing:.05em; text-transform:uppercase;
+    color:var(--color-text-muted); margin-bottom:.5rem; padding-bottom:.375rem;
+    border-bottom:1px solid var(--color-border);
+  }
+  .wa-row { margin-bottom:.5rem; }
+  .wa-row input { padding:.5rem .625rem; font-size:var(--text-sm); }
+  .wa-row input[type="number"] { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+  .wa-del {
+    background:none; border:none; color:var(--color-text-muted); font-size:var(--text-lg);
+    cursor:pointer; line-height:1; padding:0;
+  }
+  .wa-del:hover { color:#DC2626; }
+  .wa-actions { margin-top:1.25rem; padding-top:1.25rem; border-top:1px solid var(--color-border); align-items:center; }
+  .wa-preset { width:auto; }
+
+  .wa-result {
+    background:var(--color-bg-card); border:1.5px solid var(--color-primary-muted);
+    border-radius:var(--radius-xl); padding:1.5rem; margin-bottom:.875rem; text-align:center;
+  }
+  .wa-label {
+    font-size:var(--text-xs); font-weight:700; letter-spacing:.07em; text-transform:uppercase;
+    color:var(--color-primary); margin-bottom:.5rem;
+  }
+  .wa-big {
+    font-size:clamp(2.25rem,8vw,3.25rem); font-weight:800; color:var(--color-text);
+    font-variant-numeric:tabular-nums; line-height:1;
+  }
+  .wa-sub { font-size:var(--text-sm); color:var(--color-text-muted); margin-top:.75rem; }
+  .wa-sub b { color:var(--color-text); }
+
+  .wa-table-card {
+    background:var(--color-bg-card); border:1.5px solid var(--color-border);
+    border-radius:var(--radius-xl); padding:0; overflow:hidden;
+  }
+  .wa-table-title {
+    font-size:var(--text-xs); font-weight:700; letter-spacing:.07em; text-transform:uppercase;
+    color:var(--color-text-muted); padding:1.25rem 1.5rem .75rem;
+  }
+  .wa-table { width:100%; border-collapse:collapse; font-size:var(--text-sm); }
+  .wa-table th {
+    text-align:right; padding:.5rem 1rem; font-weight:700; font-size:var(--text-xs);
+    text-transform:uppercase; letter-spacing:.05em; color:var(--color-text-muted);
+    border-bottom:2px solid var(--color-border); white-space:nowrap;
+  }
+  .wa-table th:first-child, .wa-table td:first-child { text-align:left; }
+  .wa-table td {
+    padding:.5rem 1rem; border-bottom:1px solid var(--color-border);
+    text-align:right; font-variant-numeric:tabular-nums; color:var(--color-text);
+  }
+  .wa-table tfoot td { font-weight:800; border-bottom:none; border-top:2px solid var(--color-border); }
+  .wa-bar-cell { width:6rem; }
+  .wa-bar { height:.4375rem; background:var(--color-primary); border-radius:999px; min-width:2px; }
+  .wa-err { color:#DC2626; font-size:var(--text-sm); padding:1.25rem 1.5rem; }
+  [data-theme="dark"] .wa-err { color:#FCA5A5; }
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: string) => String(s).replace(/[&<>"']/g,
+    (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]!));
+
+  const rowsEl = $('wa-rows');
+  const out = $('wa-out');
+
+  const PRESETS: Record<string, [string, number, number][]> = {
+    grades: [['Coursework', 80, 30], ['Mid-term exam', 65, 20], ['Final exam', 72, 50]],
+    reviews: [['Shop A', 4.8, 2000], ['Shop B', 5.0, 3], ['Shop C', 4.2, 540]],
+    decision: [['Price', 7, 50], ['Quality', 9, 30], ['Convenience', 4, 20]],
+  };
+
+  function addRow(label = '', value = '', weight = '') {
+    const div = document.createElement('div');
+    div.className = 'wa-row';
+    div.innerHTML =
+      `<input type="text" class="input wa-label-in" placeholder="Item ${rowsEl.children.length + 1}" value="${esc(label)}" aria-label="Label" />` +
+      `<input type="number" class="input wa-value" step="any" placeholder="0" value="${esc(String(value))}" aria-label="Value" />` +
+      `<input type="number" class="input wa-weight" step="any" min="0" placeholder="0" value="${esc(String(weight))}" aria-label="Weight" />` +
+      `<button class="wa-del" aria-label="Remove row">×</button>`;
+    div.querySelectorAll('input').forEach((i) => i.addEventListener('input', calc));
+    div.querySelector('.wa-del')!.addEventListener('click', () => {
+      div.remove();
+      if (rowsEl.children.length === 0) addRow();
+      calc();
+    });
+    rowsEl.appendChild(div);
+  }
+
+  function calc() {
+    const rows = [...rowsEl.querySelectorAll('.wa-row')].map((r, i) => {
+      const label = (r.querySelector('.wa-label-in') as HTMLInputElement).value.trim() || `Item ${i + 1}`;
+      const v = (r.querySelector('.wa-value') as HTMLInputElement).value.trim();
+      const w = (r.querySelector('.wa-weight') as HTMLInputElement).value.trim();
+      return { label, v: v === '' ? null : Number(v), w: w === '' ? null : Number(w) };
+    });
+
+    const usable = rows.filter((r) => r.v !== null && r.w !== null && Number.isFinite(r.v!) && Number.isFinite(r.w!));
+
+    if (usable.some((r) => r.w! < 0)) {
+      out.innerHTML = '<div class="wa-table-card"><p class="wa-err">Weights cannot be negative — a weighted average is not meaningful when an item counts a negative amount.</p></div>';
+      return;
+    }
+    if (usable.length === 0) {
+      out.innerHTML = '<div class="wa-table-card"><p class="wa-err">Enter at least one value and weight, or load an example.</p></div>';
+      return;
+    }
+
+    const totalW = usable.reduce((s, r) => s + r.w!, 0);
+    if (totalW === 0) {
+      out.innerHTML = '<div class="wa-table-card"><p class="wa-err">The weights add up to zero, so there is nothing to average. Give at least one row a weight above zero.</p></div>';
+      return;
+    }
+
+    const totalProduct = usable.reduce((s, r) => s + r.v! * r.w!, 0);
+    const weighted = totalProduct / totalW;
+    const plain = usable.reduce((s, r) => s + r.v!, 0) / usable.length;
+    const diff = weighted - plain;
+
+    const fmt = (n: number, d = 4) => Number(n.toFixed(d)).toLocaleString('en-US');
+    const maxShare = Math.max(...usable.map((r) => Math.abs(r.v! * r.w!)));
+
+    const body = usable.map((r) => {
+      const product = r.v! * r.w!;
+      const sharePct = (r.w! / totalW) * 100;
+      const contribution = product / totalW;
+      const barW = maxShare > 0 ? (Math.abs(product) / maxShare) * 100 : 0;
+      return `<tr>
+        <td>${esc(r.label)}</td>
+        <td>${fmt(r.v!)}</td>
+        <td>${fmt(r.w!)}</td>
+        <td>${fmt(sharePct, 2)}%</td>
+        <td>${fmt(contribution, 4)}</td>
+        <td class="wa-bar-cell"><div class="wa-bar" style="width:${barW.toFixed(1)}%"></div></td>
+      </tr>`;
+    }).join('');
+
+    out.innerHTML =
+      `<div class="wa-result">
+        <p class="wa-label">Weighted average</p>
+        <p class="wa-big">${fmt(weighted)}</p>
+        <p class="wa-sub">
+          Plain average would be <b>${fmt(plain)}</b> —
+          ${Math.abs(diff) < 1e-9
+            ? 'identical, because every weight is the same.'
+            : `the weighting moves the result <b>${diff > 0 ? 'up' : 'down'} by ${fmt(Math.abs(diff))}</b>.`}
+          <br>Total of weights: <b>${fmt(totalW)}</b> across <b>${usable.length}</b> item${usable.length === 1 ? '' : 's'}.
+        </p>
+      </div>
+      <div class="wa-table-card">
+        <p class="wa-table-title">Breakdown</p>
+        <table class="wa-table">
+          <thead><tr><th>Item</th><th>Value</th><th>Weight</th><th>Share</th><th>Contribution</th><th></th></tr></thead>
+          <tbody>${body}</tbody>
+          <tfoot><tr><td>Total</td><td>—</td><td>${fmt(totalW)}</td><td>100%</td><td>${fmt(weighted)}</td><td></td></tr></tfoot>
+        </table>
+      </div>`;
+  }
+
+  $('wa-add').addEventListener('click', () => { addRow(); calc(); });
+
+  $('wa-clear').addEventListener('click', () => {
+    rowsEl.innerHTML = '';
+    addRow(); addRow(); addRow();
+    ($('wa-preset') as HTMLSelectElement).value = '';
+    calc();
+  });
+
+  $('wa-preset').addEventListener('change', () => {
+    const key = ($('wa-preset') as HTMLSelectElement).value;
+    if (!key) return;
+    rowsEl.innerHTML = '';
+    for (const [l, v, w] of PRESETS[key]) addRow(l, String(v), String(w));
+    calc();
+  });
+
+  for (const [l, v, w] of PRESETS.grades) addRow(l, String(v), String(w));
+  calc();
+</script>

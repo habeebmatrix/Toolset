@@ -1,0 +1,366 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'room-area-calculator')!;
+
+const faqs = [
+  {
+    q: 'How much paint do I actually need?',
+    a: 'Measure the wall area, subtract the doors and windows, then divide by the coverage printed on the tin — usually 10–14 m² per litre for emulsion. Multiply by the number of coats. Bare plaster, bold colour changes and textured walls all drink more, so the calculator adds a sensible allowance and rounds up to whole tins.',
+  },
+  {
+    q: 'Should I subtract doors and windows?',
+    a: 'For paint, yes — they can easily be 10–15% of a wall. For flooring you subtract nothing, because the floor runs under the doorway anyway. The calculator handles this for you: openings reduce the wall area only, never the floor area.',
+  },
+  {
+    q: 'How much waste should I allow for flooring and tiles?',
+    a: 'Ten percent is the standard allowance for a simple rectangular room laid straight. Go to 15% for a diagonal or herringbone layout, for an awkwardly shaped room, or if the material has a pattern that needs matching. Buying short and returning for one more pack risks a different batch with a visible colour difference.',
+  },
+  {
+    q: 'What is the difference between square metres and square feet?',
+    a: 'They measure the same thing in different units. One square metre is about 10.764 square feet. Flooring in the UK and Europe is usually sold by the square metre, while in the US it is sold by the square foot — this calculator shows both so you can order from either.',
+  },
+  {
+    q: 'How do I measure an L-shaped room?',
+    a: 'Split it into two rectangles, measure each, and add them together. The L-shape mode here does exactly that: enter the overall length and width, then the dimensions of the missing corner, and it subtracts that rectangle for you.',
+  },
+  {
+    q: 'How many rolls of wallpaper will I need?',
+    a: 'A standard roll is about 10 m long and 52 cm wide, covering roughly 5 m² before waste. Pattern matching is the big variable — a plain paper wastes little, but a large repeat can lose 20% or more. The calculator uses a realistic working coverage rather than the theoretical maximum.',
+  },
+  {
+    q: 'Does the ceiling count?',
+    a: 'Only if you are painting it. The calculator reports the ceiling area separately — it is the same as the floor area — so you can add it to your paint total when needed and leave it out when you are only doing the walls.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="Room Area Calculator — Paint, Flooring &amp; Tiles"
+  seoDescription="Work out room floor and wall area in m² or sq ft, subtract doors and windows, and find how much paint, flooring, tiles or wallpaper to buy."
+  alsoKnownAs={['Square footage calculator', 'Paint calculator', 'How much paint do I need', 'Flooring calculator', 'Tile calculator']}
+>
+  <div class="calc-cards" role="region" aria-label="Room area and material calculator">
+
+    <div class="calc-card">
+      <div class="ra-shapes" role="group" aria-label="Room shape">
+        <button class="ra-shape-btn active" data-shape="rect" aria-pressed="true">Rectangle</button>
+        <button class="ra-shape-btn" data-shape="lshape" aria-pressed="false">L-shaped</button>
+        <button class="ra-shape-btn" data-shape="circle" aria-pressed="false">Circular</button>
+        <button class="ra-shape-btn" data-shape="triangle" aria-pressed="false">Triangular</button>
+      </div>
+
+      <div class="ra-unit-row">
+        <span class="ra-label" style="margin:0">Measurements in</span>
+        <div class="ra-units" role="group" aria-label="Units">
+          <button class="ra-unit-btn active" data-unit="m" aria-pressed="true">metres</button>
+          <button class="ra-unit-btn" data-unit="ft" aria-pressed="false">feet</button>
+        </div>
+      </div>
+
+      <div class="ra-fields" id="ra-f-rect">
+        <label class="ra-f"><span>Length</span><input type="number" id="ra-len" class="input" step="any" min="0" value="5" aria-label="Room length" /></label>
+        <label class="ra-f"><span>Width</span><input type="number" id="ra-wid" class="input" step="any" min="0" value="4" aria-label="Room width" /></label>
+      </div>
+
+      <div class="ra-fields hidden" id="ra-f-lshape">
+        <label class="ra-f"><span>Overall length</span><input type="number" id="ra-l1" class="input" step="any" min="0" value="6" aria-label="Overall length" /></label>
+        <label class="ra-f"><span>Overall width</span><input type="number" id="ra-w1" class="input" step="any" min="0" value="5" aria-label="Overall width" /></label>
+        <label class="ra-f"><span>Cut-out length</span><input type="number" id="ra-l2" class="input" step="any" min="0" value="2" aria-label="Cut-out length" /></label>
+        <label class="ra-f"><span>Cut-out width</span><input type="number" id="ra-w2" class="input" step="any" min="0" value="2" aria-label="Cut-out width" /></label>
+      </div>
+
+      <div class="ra-fields hidden" id="ra-f-circle">
+        <label class="ra-f"><span>Diameter</span><input type="number" id="ra-dia" class="input" step="any" min="0" value="4" aria-label="Diameter" /></label>
+      </div>
+
+      <div class="ra-fields hidden" id="ra-f-triangle">
+        <label class="ra-f"><span>Base</span><input type="number" id="ra-base" class="input" step="any" min="0" value="5" aria-label="Base" /></label>
+        <label class="ra-f"><span>Height</span><input type="number" id="ra-hgt" class="input" step="any" min="0" value="4" aria-label="Height" /></label>
+      </div>
+
+      <div class="ra-fields" style="margin-top:1rem">
+        <label class="ra-f"><span>Wall height</span><input type="number" id="ra-wall" class="input" step="any" min="0" value="2.4" aria-label="Wall height" /></label>
+        <label class="ra-f"><span>Doors</span><input type="number" id="ra-doors" class="input" min="0" step="1" value="1" aria-label="Number of doors" /></label>
+        <label class="ra-f"><span>Windows</span><input type="number" id="ra-wins" class="input" min="0" step="1" value="1" aria-label="Number of windows" /></label>
+      </div>
+      <p class="ra-hint">A standard door is counted as 1.9 m² and a standard window as 1.5 m².</p>
+    </div>
+
+    <div id="ra-out" aria-live="polite"></div>
+
+    <div class="calc-card">
+      <p class="calc-card-title">Material settings</p>
+      <div class="ra-fields">
+        <label class="ra-f"><span>Paint coverage (m² per litre)</span><input type="number" id="ra-cov" class="input" step="any" min="1" value="12" aria-label="Paint coverage" /></label>
+        <label class="ra-f"><span>Coats</span><input type="number" id="ra-coats" class="input" min="1" max="5" step="1" value="2" aria-label="Number of coats" /></label>
+        <label class="ra-f"><span>Tin size (litres)</span>
+          <select id="ra-tin" class="input" aria-label="Tin size">
+            <option value="1">1 L</option><option value="2.5" selected>2.5 L</option>
+            <option value="5">5 L</option><option value="10">10 L</option>
+          </select></label>
+        <label class="ra-f"><span>Flooring pack covers (m²)</span><input type="number" id="ra-pack" class="input" step="any" min="0.1" value="2.2" aria-label="Pack coverage" /></label>
+        <label class="ra-f"><span>Tile size (cm)</span><input type="number" id="ra-tile" class="input" step="any" min="1" value="30" aria-label="Tile size in centimetres" /></label>
+        <label class="ra-f"><span>Waste allowance (%)</span><input type="number" id="ra-waste" class="input" min="0" max="50" step="1" value="10" aria-label="Waste allowance" /></label>
+      </div>
+    </div>
+
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="ra-guide">
+    <h2 id="ra-guide">Measuring Up a Room</h2>
+    <p>Almost every decorating mistake starts with a measurement. Buy too little and you risk a second batch in a slightly different shade; buy too much and you have paid for tins you will never open. The arithmetic is simple — the part people get wrong is knowing which area to use for which material.</p>
+
+    <h3>Which Area Do You Need?</h3>
+    <table>
+      <thead><tr><th>Material</th><th>Use this area</th><th>Subtract openings?</th></tr></thead>
+      <tbody>
+        <tr><td>Wall paint</td><td>Wall area</td><td>Yes — doors and windows</td></tr>
+        <tr><td>Ceiling paint</td><td>Floor area</td><td>No</td></tr>
+        <tr><td>Wallpaper</td><td>Wall area</td><td>Yes, but allow for pattern matching</td></tr>
+        <tr><td>Flooring</td><td>Floor area</td><td>No — it runs under the doorway</td></tr>
+        <tr><td>Floor tiles</td><td>Floor area</td><td>No</td></tr>
+        <tr><td>Skirting board</td><td>Perimeter</td><td>Yes — subtract door widths</td></tr>
+      </tbody>
+    </table>
+
+    <h3>How the Wall Area Is Worked Out</h3>
+    <p>Wall area is the perimeter of the room multiplied by the wall height, minus the openings. For a 5 m × 4 m room with 2.4 m walls, the perimeter is 18 m, giving 43.2 m² of wall before you take anything off. One door and one window removes about 3.4 m², leaving roughly 39.8 m² to cover.</p>
+
+    <h3>Reading a Paint Tin</h3>
+    <p>Coverage is printed on every tin and varies a great deal: standard emulsion manages 12–14 m² per litre, but one-coat and textured paints can be half that. The figures to watch for:</p>
+    <ul>
+      <li><strong>Bare plaster</strong> absorbs far more on the first coat — allow a mist coat, or expect roughly 25% extra.</li>
+      <li><strong>Dark over light</strong>, or any strong colour, usually needs three coats rather than two.</li>
+      <li><strong>Textured or artex surfaces</strong> can take 30–50% more than a smooth wall.</li>
+      <li><strong>Gloss and satin</strong> on woodwork cover more per litre but go on thinner.</li>
+    </ul>
+
+    <h3>Why Waste Allowance Matters</h3>
+    <p>Flooring and tiles are cut to fit, and the offcuts are rarely reusable. Ten percent is the standard allowance; push it to 15% for a diagonal or herringbone pattern, an irregular room, or material with a repeat that must line up. Always buy the full amount in one order — batch-to-batch colour variation is real and very visible once laid.</p>
+
+    <h3>Measuring Tips</h3>
+    <ul>
+      <li>Measure at floor level, not at waist height, where furniture and skirting get in the way.</li>
+      <li>Check both ends of the room — older houses are rarely square, so use the larger measurement.</li>
+      <li>Measure alcoves and chimney breasts separately and add them in.</li>
+      <li>Write measurements down as you go rather than trusting memory for the second wall.</li>
+    </ul>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/math/fraction-calculator/">Fraction Calculator</a> — for tape-measure fractions.</li>
+      <li><a href="/finance/unit-price-calculator/">Unit Price Comparison</a> — work out which pack of flooring is the better buy.</li>
+      <li><a href="/math/percentage-calculator/">Percentage Calculator</a> — adjust a waste allowance by hand.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<!-- is:global — results are built at runtime with innerHTML, so Astro's scoped
+     data-astro-cid attribute never reaches them. Selectors are `ra-` prefixed. -->
+<style is:global>
+  .ra-shapes, .ra-units { display:flex; flex-wrap:wrap; gap:.375rem;
+    background:var(--color-bg-secondary); padding:.3125rem; border-radius:var(--radius-lg); }
+  .ra-shapes { margin-bottom:1.25rem; }
+  .ra-shape-btn, .ra-unit-btn { border:none; background:transparent; color:var(--color-text-muted);
+    font-size:var(--text-sm); font-weight:600; border-radius:calc(var(--radius-lg) - 3px);
+    cursor:pointer; transition:background .15s,color .15s; }
+  .ra-shape-btn { flex:1; min-width:7rem; padding:.5rem .75rem; }
+  .ra-unit-btn { padding:.3125rem .75rem; }
+  .ra-shape-btn.active, .ra-unit-btn.active {
+    background:var(--color-bg-card); color:var(--color-primary); box-shadow:0 1px 3px rgba(0,0,0,.1); }
+
+  .ra-unit-row { display:flex; align-items:center; justify-content:space-between;
+    gap:1rem; flex-wrap:wrap; margin-bottom:1.25rem; }
+  .ra-label { font-size:var(--text-sm); font-weight:600; color:var(--color-text); }
+
+  .ra-fields { display:grid; grid-template-columns:1fr; gap:1rem; }
+  @media (min-width:560px) { .ra-fields { grid-template-columns:repeat(3,1fr); } }
+  .ra-f { display:flex; flex-direction:column; gap:.4375rem; }
+  .ra-f > span { font-size:var(--text-sm); font-weight:600; color:var(--color-text); }
+  .ra-f input { text-align:right; font-variant-numeric:tabular-nums; font-weight:700; }
+  .ra-hint { font-size:var(--text-xs); color:var(--color-text-muted); margin-top:1rem; }
+
+  .ra-stats { display:grid; grid-template-columns:repeat(2,1fr); gap:.875rem; margin-bottom:.875rem; }
+  @media (min-width:720px) { .ra-stats { grid-template-columns:repeat(4,1fr); } }
+  .ra-stat { background:var(--color-bg-card); border:1.5px solid var(--color-border);
+    border-radius:var(--radius-xl); padding:1rem 1.125rem; }
+  .ra-stat--primary { border-color:var(--color-primary-muted); background:var(--color-primary-light); }
+  .ra-stat-label { font-size:var(--text-xs); font-weight:600; text-transform:uppercase;
+    letter-spacing:.07em; color:var(--color-text-muted); margin-bottom:.25rem; }
+  .ra-stat--primary .ra-stat-label { color:var(--color-primary); }
+  .ra-stat-value { font-size:var(--text-xl); font-weight:800; color:var(--color-text);
+    font-variant-numeric:tabular-nums; line-height:1.2; }
+  .ra-stat-alt { font-size:var(--text-xs); color:var(--color-text-muted); margin-top:.1875rem; }
+
+  .ra-mats { background:var(--color-bg-card); border:1.5px solid var(--color-border);
+    border-radius:var(--radius-xl); padding:0; overflow:hidden; }
+  .ra-mats-title { font-size:var(--text-xs); font-weight:700; letter-spacing:.07em;
+    text-transform:uppercase; color:var(--color-text-muted); padding:1.25rem 1.5rem .75rem; }
+  .ra-mat { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem;
+    padding:.875rem 1.5rem; border-bottom:1px solid var(--color-border); }
+  .ra-mat:last-child { border-bottom:none; }
+  .ra-mat-name { font-size:var(--text-sm); font-weight:700; color:var(--color-text); }
+  .ra-mat-note { font-size:var(--text-xs); color:var(--color-text-muted); margin-top:.1875rem; }
+  .ra-mat-buy { font-size:var(--text-lg); font-weight:800; color:var(--color-primary);
+    white-space:nowrap; text-align:right; }
+  .ra-err { color:#DC2626; font-size:var(--text-sm); padding:1.25rem 1.5rem; }
+  [data-theme="dark"] .ra-err { color:#FCA5A5; }
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: string) => String(s).replace(/[&<>"']/g,
+    (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]!));
+
+  let shape: 'rect' | 'lshape' | 'circle' | 'triangle' = 'rect';
+  let unit: 'm' | 'ft' = 'm';
+
+  const FT_PER_M = 3.280839895;
+  const SQFT_PER_SQM = 10.7639104;
+  const DOOR_SQM = 1.9;     // ~1.98 m x 0.96 m
+  const WINDOW_SQM = 1.5;   // ~1.2 m x 1.25 m
+
+  const n = (id: string) => {
+    const v = Number(($(id) as HTMLInputElement).value);
+    return Number.isFinite(v) ? v : 0;
+  };
+
+  /** All internal maths is metric; feet are converted on the way in. */
+  const toM = (v: number) => (unit === 'ft' ? v / FT_PER_M : v);
+
+  function geometry(): { floor: number; perimeter: number; label: string } | string {
+    if (shape === 'rect') {
+      const l = toM(n('ra-len')), w = toM(n('ra-wid'));
+      if (l <= 0 || w <= 0) return 'Enter a length and a width greater than zero.';
+      return { floor: l * w, perimeter: 2 * (l + w), label: `${n('ra-len')} × ${n('ra-wid')} ${unit}` };
+    }
+    if (shape === 'lshape') {
+      const L = toM(n('ra-l1')), W = toM(n('ra-w1')), l2 = toM(n('ra-l2')), w2 = toM(n('ra-w2'));
+      if (L <= 0 || W <= 0) return 'Enter overall dimensions greater than zero.';
+      if (l2 >= L || w2 >= W) return 'The cut-out must be smaller than the overall room.';
+      if (l2 < 0 || w2 < 0) return 'Cut-out dimensions cannot be negative.';
+      // Removing a corner rectangle leaves the outer perimeter unchanged
+      return { floor: L * W - l2 * w2, perimeter: 2 * (L + W), label: 'L-shaped room' };
+    }
+    if (shape === 'circle') {
+      const d = toM(n('ra-dia'));
+      if (d <= 0) return 'Enter a diameter greater than zero.';
+      const r = d / 2;
+      return { floor: Math.PI * r * r, perimeter: Math.PI * d, label: `${n('ra-dia')} ${unit} across` };
+    }
+    const b = toM(n('ra-base')), h = toM(n('ra-hgt'));
+    if (b <= 0 || h <= 0) return 'Enter a base and a height greater than zero.';
+    // Perimeter of a triangle needs all three sides; assume isosceles for an estimate
+    const side = Math.sqrt((b / 2) ** 2 + h * h);
+    return { floor: (b * h) / 2, perimeter: b + 2 * side, label: 'Triangular room' };
+  }
+
+  const fmt = (v: number, d = 2) => Number(v.toFixed(d)).toLocaleString('en-US');
+
+  function stat(label: string, main: string, alt: string, primary = false) {
+    return `<div class="ra-stat${primary ? ' ra-stat--primary' : ''}">
+      <p class="ra-stat-label">${esc(label)}</p>
+      <p class="ra-stat-value">${esc(main)}</p>
+      <p class="ra-stat-alt">${esc(alt)}</p></div>`;
+  }
+
+  const mat = (name: string, buy: string, note: string) =>
+    `<div class="ra-mat"><div><p class="ra-mat-name">${esc(name)}</p>
+      <p class="ra-mat-note">${esc(note)}</p></div><p class="ra-mat-buy">${esc(buy)}</p></div>`;
+
+  function calc() {
+    const g = geometry();
+    const out = $('ra-out');
+    if (typeof g === 'string') { out.innerHTML = `<div class="ra-mats"><p class="ra-err">${esc(g)}</p></div>`; return; }
+
+    const wallH = toM(n('ra-wall'));
+    const doors = Math.max(0, Math.floor(n('ra-doors')));
+    const wins = Math.max(0, Math.floor(n('ra-wins')));
+    const openings = doors * DOOR_SQM + wins * WINDOW_SQM;
+
+    const grossWall = g.perimeter * wallH;
+    const netWall = Math.max(0, grossWall - openings);
+
+    const waste = Math.max(0, n('ra-waste')) / 100;
+    const floorWithWaste = g.floor * (1 + waste);
+
+    // Paint
+    const coverage = Math.max(1, n('ra-cov'));
+    const coats = Math.max(1, Math.floor(n('ra-coats')));
+    const tin = Number(($('ra-tin') as HTMLSelectElement).value);
+    const litres = (netWall * coats) / coverage;
+    const tins = Math.ceil(litres / tin);
+    const ceilingLitres = (g.floor * coats) / coverage;
+
+    // Flooring, tiles, wallpaper
+    const packCov = Math.max(0.1, n('ra-pack'));
+    const packs = Math.ceil(floorWithWaste / packCov);
+    const tileCm = Math.max(1, n('ra-tile'));
+    const tileSqm = (tileCm / 100) ** 2;
+    const tiles = Math.ceil(floorWithWaste / tileSqm);
+    const ROLL_SQM = 5;  // 10 m x 0.52 m, allowing for pattern waste
+    const rolls = Math.ceil((netWall * (1 + waste)) / ROLL_SQM);
+
+    out.innerHTML =
+      `<div class="ra-stats">
+        ${stat('Floor area', `${fmt(g.floor)} m²`, `${fmt(g.floor * SQFT_PER_SQM)} sq ft`, true)}
+        ${stat('Wall area', `${fmt(netWall)} m²`, `${fmt(grossWall)} m² before openings`)}
+        ${stat('Perimeter', `${fmt(g.perimeter)} m`, `${fmt(g.perimeter * FT_PER_M)} ft`)}
+        ${stat('Ceiling', `${fmt(g.floor)} m²`, 'same as the floor')}
+      </div>
+      <div class="ra-mats">
+        <p class="ra-mats-title">What to buy</p>
+        ${mat('Wall paint', `${tins} × ${tin} L tin${tins === 1 ? '' : 's'}`,
+          `${fmt(litres, 1)} L needed for ${coats} coat${coats === 1 ? '' : 's'} over ${fmt(netWall)} m² at ${fmt(coverage, 0)} m²/L`)}
+        ${mat('Ceiling paint', `${Math.ceil(ceilingLitres / tin)} × ${tin} L tin${Math.ceil(ceilingLitres / tin) === 1 ? '' : 's'}`,
+          `${fmt(ceilingLitres, 1)} L for ${coats} coat${coats === 1 ? '' : 's'} — only if you are painting the ceiling`)}
+        ${mat('Flooring', `${packs} pack${packs === 1 ? '' : 's'}`,
+          `${fmt(floorWithWaste)} m² including ${fmt(waste * 100, 0)}% waste, at ${fmt(packCov)} m² per pack`)}
+        ${mat('Floor tiles', `${tiles} tile${tiles === 1 ? '' : 's'}`,
+          `${tileCm} × ${tileCm} cm tiles covering ${fmt(floorWithWaste)} m² including waste`)}
+        ${mat('Wallpaper', `${rolls} roll${rolls === 1 ? '' : 's'}`,
+          `standard 10 m × 52 cm rolls, about ${ROLL_SQM} m² of usable cover each after pattern matching`)}
+        ${mat('Skirting board', `${fmt(Math.max(0, g.perimeter - doors * 0.9))} m`,
+          `perimeter less ${doors} doorway${doors === 1 ? '' : 's'} at 0.9 m each`)}
+      </div>`;
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.ra-shape-btn').forEach((b) =>
+    b.addEventListener('click', () => {
+      shape = b.dataset.shape as typeof shape;
+      document.querySelectorAll<HTMLButtonElement>('.ra-shape-btn').forEach((x) => {
+        const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-pressed', String(on));
+      });
+      (['rect', 'lshape', 'circle', 'triangle'] as const).forEach((s) =>
+        $(`ra-f-${s}`).classList.toggle('hidden', s !== shape));
+      calc();
+    }));
+
+  document.querySelectorAll<HTMLButtonElement>('.ra-unit-btn').forEach((b) =>
+    b.addEventListener('click', () => {
+      const next = b.dataset.unit as typeof unit;
+      if (next === unit) return;
+      // Convert the entered numbers so the room stays the same size
+      const factor = next === 'ft' ? FT_PER_M : 1 / FT_PER_M;
+      ['ra-len','ra-wid','ra-l1','ra-w1','ra-l2','ra-w2','ra-dia','ra-base','ra-hgt','ra-wall'].forEach((id) => {
+        const el = $(id) as HTMLInputElement;
+        const v = Number(el.value);
+        if (Number.isFinite(v) && v !== 0) el.value = String(Number((v * factor).toFixed(2)));
+      });
+      unit = next;
+      document.querySelectorAll<HTMLButtonElement>('.ra-unit-btn').forEach((x) => {
+        const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-pressed', String(on));
+      });
+      calc();
+    }));
+
+  ['ra-len','ra-wid','ra-l1','ra-w1','ra-l2','ra-w2','ra-dia','ra-base','ra-hgt',
+   'ra-wall','ra-doors','ra-wins','ra-cov','ra-coats','ra-tin','ra-pack','ra-tile','ra-waste']
+    .forEach((id) => { $(id).addEventListener('input', calc); $(id).addEventListener('change', calc); });
+
+  calc();
+</script>

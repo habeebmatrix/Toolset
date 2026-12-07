@@ -1,0 +1,273 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'vat-calculator')!;
+
+const faqs = [
+  {
+    q: 'How do I remove VAT from a price?',
+    a: 'Divide rather than subtract. At 20% VAT, a £120 gross price divides by 1.20 to give £100 net, meaning £20 of VAT. Subtracting 20% from £120 would wrongly give £96 — a mistake that costs real money on invoices, because the VAT was added to the smaller number in the first place.',
+  },
+  {
+    q: 'Why is removing 20% VAT not the same as taking 20% off?',
+    a: 'Because the percentage is calculated on different bases. VAT of 20% is added to the net price, so the tax is one sixth of the gross, not one fifth. The quick check: on a 20% rate, the VAT portion of any gross price is simply the gross divided by six.',
+  },
+  {
+    q: 'Are the built-in rates guaranteed to be current?',
+    a: 'No. The presets are common rates offered for convenience, and tax rates change. Always confirm the correct rate with your tax authority or accountant before using a figure on an invoice or a return — you can type any rate you like into the box.',
+  },
+  {
+    q: 'What is the difference between net and gross?',
+    a: 'Net is the price before tax, gross is the price after tax is added, and the VAT is the difference. UK and EU shelf prices shown to consumers are gross — tax already included. Business-to-business quotes are usually net, with VAT added separately, which is why an invoice can look higher than the quote.',
+  },
+  {
+    q: 'How does US sales tax differ from VAT?',
+    a: 'Sales tax is added at the till rather than shown on the shelf, and the rate depends on the state, county and sometimes the city, so a single location can combine several rates. VAT is charged at each stage of the supply chain with businesses reclaiming what they paid. The arithmetic here works for both — just enter your combined rate.',
+  },
+  {
+    q: 'What is the VAT fraction?',
+    a: 'A shortcut for pulling tax out of a gross figure. At 20% it is 1/6, so £120 × 1/6 = £20 of VAT. At 5% it is 1/21. The general formula is rate ÷ (100 + rate), which is exactly what this calculator applies when removing tax.',
+  },
+  {
+    q: 'Can I calculate VAT on several items at once?',
+    a: 'Add the line totals together first and enter the sum, provided every item carries the same rate. If your items span different rates — standard, reduced and zero all appear on a typical receipt — work out each group separately, since mixing rates in one calculation gives a meaningless average.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="VAT Calculator — Add or Remove VAT &amp; Sales Tax"
+  seoDescription="Add VAT to a net price or remove it from a gross price to find the amount before tax. Shows net, tax and gross together, with common rates built in."
+  alsoKnownAs={['Sales tax calculator', 'Reverse VAT calculator', 'Remove VAT', 'Net to gross calculator']}
+>
+  <div class="calc-cards" role="region" aria-label="VAT and sales tax calculator">
+
+    <div class="calc-card">
+      <div class="vt-modes" role="group" aria-label="Mode">
+        <button class="vt-mode-btn active" data-mode="add" aria-pressed="true">Add tax</button>
+        <button class="vt-mode-btn" data-mode="remove" aria-pressed="false">Remove tax</button>
+      </div>
+
+      <div class="vt-grid">
+        <label class="vt-f"><span id="vt-amount-label">Price before tax (net)</span>
+          <input type="number" id="vt-amount" class="input vt-money" step="any" min="0" value="100" aria-label="Amount" /></label>
+        <label class="vt-f"><span>Tax rate (%)</span>
+          <input type="number" id="vt-rate" class="input vt-money" step="any" min="0" max="100" value="20" aria-label="Tax rate" /></label>
+      </div>
+
+      <p class="vt-sub">Common rates</p>
+      <div class="vt-presets" id="vt-presets"></div>
+      <p class="vt-warn">
+        Rates change and vary by product and location. Check the correct rate with your tax authority
+        before using a figure on an invoice or return.
+      </p>
+    </div>
+
+    <div id="vt-out" aria-live="polite"></div>
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="vt-guide">
+    <h2 id="vt-guide">Adding and Removing Tax</h2>
+    <p>Adding tax is straightforward: multiply the net price by one plus the rate. Removing it is where mistakes happen, because the instinct is to subtract the same percentage — and that is wrong. The tax was added to the smaller number, so you have to divide to get back to it.</p>
+
+    <h3>The Two Directions</h3>
+    <table>
+      <thead><tr><th>You have</th><th>You want</th><th>Do this</th><th>At 20%</th></tr></thead>
+      <tbody>
+        <tr><td>Net £100</td><td>Gross</td><td>× (1 + rate)</td><td>100 × 1.20 = £120</td></tr>
+        <tr><td>Gross £120</td><td>Net</td><td>÷ (1 + rate)</td><td>120 ÷ 1.20 = £100</td></tr>
+        <tr><td>Gross £120</td><td>Tax only</td><td>× rate ÷ (100 + rate)</td><td>120 × 1/6 = £20</td></tr>
+      </tbody>
+    </table>
+    <p>The common error is doing £120 − 20% = £96, which is £4 out. Repeat that across a year of invoices and it becomes a real problem.</p>
+
+    <h3>The VAT Fraction Shortcut</h3>
+    <p>To pull the tax straight out of a gross figure, multiply by <code>rate ÷ (100 + rate)</code>. At a 20% rate that simplifies to one sixth, so the VAT in any gross price is just the price divided by six. At 5% it is 1/21. These fractions are worth memorising if you handle receipts often — they let you check a figure without a calculator.</p>
+
+    <h3>Net, Tax, Gross</h3>
+    <ul>
+      <li><strong>Net</strong> — the price before tax. What a business quotes to another business, and the figure its accounts record as revenue.</li>
+      <li><strong>Tax</strong> — the amount collected on behalf of the tax authority. It never belongs to the seller.</li>
+      <li><strong>Gross</strong> — the total actually paid. What a consumer sees on a shelf in the UK and EU.</li>
+    </ul>
+    <p>This is why a quote and an invoice can look different for the same job: the quote was net, the invoice is gross.</p>
+
+    <h3>VAT and Sales Tax Are Not the Same System</h3>
+    <p>VAT is charged at every stage of production, with each business reclaiming the tax it paid on its inputs, so only the value added at each step is taxed. US sales tax is charged once, at the final retail sale, and the rate is a combination of state, county and sometimes city rates — which is why two shops a mile apart can charge different totals for the same item. The arithmetic on this page works for either; just enter the combined rate that applies to you.</p>
+
+    <h3>A Note on Mixed Rates</h3>
+    <p>A typical supermarket receipt contains standard-rated, reduced-rated and zero-rated items all at once. You cannot apply a single rate to the total — group the items by rate and calculate each group separately, or the answer will be meaningless.</p>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/finance/discount-calculator/">Discount &amp; Sale Price Calculator</a> — apply discounts before tax.</li>
+      <li><a href="/finance/unit-price-calculator/">Unit Price Comparison</a> — compare products once tax is included.</li>
+      <li><a href="/math/percentage-calculator/">Percentage Calculator</a> — the general-purpose percentage tool.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<!-- is:global — results and preset chips are built at runtime with innerHTML, so
+     Astro's scoped data-astro-cid attribute never reaches them. Prefix: `vt-`. -->
+<style is:global>
+  .vt-modes { display:flex; flex-wrap:wrap; gap:.375rem; background:var(--color-bg-secondary);
+    padding:.3125rem; border-radius:var(--radius-lg); margin-bottom:1.5rem; }
+  .vt-mode-btn { flex:1; min-width:8rem; padding:.5rem .875rem; border:none; background:transparent;
+    color:var(--color-text-muted); font-size:var(--text-sm); font-weight:600;
+    border-radius:calc(var(--radius-lg) - 3px); cursor:pointer; transition:background .15s,color .15s; }
+  .vt-mode-btn.active { background:var(--color-bg-card); color:var(--color-primary); box-shadow:0 1px 3px rgba(0,0,0,.1); }
+
+  .vt-grid { display:grid; grid-template-columns:1fr; gap:1rem; }
+  @media (min-width:560px) { .vt-grid { grid-template-columns:2fr 1fr; } }
+  .vt-f { display:flex; flex-direction:column; gap:.4375rem; }
+  .vt-f > span { font-size:var(--text-sm); font-weight:600; color:var(--color-text); }
+  .vt-money { text-align:right; font-variant-numeric:tabular-nums; font-weight:700; font-size:var(--text-lg); }
+
+  .vt-sub { font-size:var(--text-sm); font-weight:600; color:var(--color-text);
+    margin:1.5rem 0 .75rem; padding-top:1.25rem; border-top:1px solid var(--color-border); }
+  .vt-presets { display:flex; flex-wrap:wrap; gap:.4375rem; }
+  .vt-chip { background:var(--color-bg-secondary); border:1px solid var(--color-border);
+    color:var(--color-text); font-size:var(--text-xs); font-weight:600;
+    padding:.375rem .625rem; border-radius:var(--radius-md); cursor:pointer; }
+  .vt-chip:hover { border-color:var(--color-primary); color:var(--color-primary); }
+  .vt-chip.active { background:var(--color-primary-light); border-color:var(--color-primary-muted); color:var(--color-primary); }
+  .vt-warn { font-size:var(--text-xs); color:var(--color-text-muted); margin-top:1rem; line-height:1.6; }
+
+  .vt-result { display:grid; grid-template-columns:1fr; gap:.875rem; margin-bottom:.875rem; }
+  @media (min-width:560px) { .vt-result { grid-template-columns:repeat(3,1fr); } }
+  .vt-card { background:var(--color-bg-card); border:1.5px solid var(--color-border);
+    border-radius:var(--radius-xl); padding:1.25rem; text-align:center; }
+  .vt-card--primary { border-color:var(--color-primary-muted); background:var(--color-primary-light); }
+  .vt-card-label { font-size:var(--text-xs); font-weight:700; letter-spacing:.07em;
+    text-transform:uppercase; color:var(--color-text-muted); margin-bottom:.375rem; }
+  .vt-card--primary .vt-card-label { color:var(--color-primary); }
+  .vt-card-value { font-size:clamp(1.5rem,5vw,2rem); font-weight:800; color:var(--color-text);
+    font-variant-numeric:tabular-nums; line-height:1.1; word-break:break-all; }
+  .vt-card-note { font-size:var(--text-xs); color:var(--color-text-muted); margin-top:.3125rem; }
+
+  .vt-steps { background:var(--color-bg-card); border:1.5px solid var(--color-border);
+    border-radius:var(--radius-xl); padding:0; overflow:hidden; }
+  .vt-steps-title { font-size:var(--text-xs); font-weight:700; letter-spacing:.07em;
+    text-transform:uppercase; color:var(--color-text-muted); padding:1.25rem 1.5rem .5rem; }
+  .vt-step { display:flex; align-items:baseline; justify-content:space-between; gap:1rem;
+    padding:.625rem 1.5rem; border-bottom:1px solid var(--color-border); font-size:var(--text-sm); }
+  .vt-step:last-child { border-bottom:none; }
+  .vt-step-label { color:var(--color-text-muted); }
+  .vt-step-val { font-weight:700; color:var(--color-text); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .vt-err { color:#DC2626; font-size:var(--text-sm); padding:1.25rem 1.5rem; }
+  [data-theme="dark"] .vt-err { color:#FCA5A5; }
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: string) => String(s).replace(/[&<>"']/g,
+    (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]!));
+
+  let mode: 'add' | 'remove' = 'add';
+
+  // Convenience presets only — rates change, so the page tells users to verify.
+  const PRESETS: [string, number][] = [
+    ['UK standard', 20], ['UK reduced', 5], ['Zero rated', 0],
+    ['Ireland', 23], ['Germany', 19], ['France', 20], ['Netherlands', 21],
+    ['Spain', 21], ['Italy', 22], ['Australia GST', 10], ['Canada GST', 5],
+    ['India GST', 18], ['Singapore GST', 9],
+  ];
+
+  const money = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  /** Simplify rate/(100+rate) to its lowest terms, e.g. 20% → 1/6. */
+  function vatFraction(rate: number): string | null {
+    if (!Number.isInteger(rate) || rate <= 0) return null;
+    const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+    const g = gcd(rate, 100 + rate);
+    return `${rate / g}/${(100 + rate) / g}`;
+  }
+
+  function renderPresets() {
+    const rate = Number(($('vt-rate') as HTMLInputElement).value);
+    $('vt-presets').innerHTML = PRESETS.map(([name, r]) =>
+      `<button class="vt-chip${r === rate ? ' active' : ''}" data-rate="${r}">${esc(name)} ${r}%</button>`).join('');
+    $('vt-presets').querySelectorAll<HTMLButtonElement>('.vt-chip').forEach((c) =>
+      c.addEventListener('click', () => {
+        ($('vt-rate') as HTMLInputElement).value = c.dataset.rate!;
+        calc();
+      }));
+  }
+
+  function calc() {
+    const amount = Number(($('vt-amount') as HTMLInputElement).value);
+    const rate = Number(($('vt-rate') as HTMLInputElement).value);
+    const out = $('vt-out');
+
+    if (!Number.isFinite(amount) || amount < 0) {
+      out.innerHTML = `<div class="vt-steps"><p class="vt-err">Enter an amount.</p></div>`;
+      renderPresets(); return;
+    }
+    if (!Number.isFinite(rate) || rate < 0) {
+      out.innerHTML = `<div class="vt-steps"><p class="vt-err">Enter a tax rate of zero or more.</p></div>`;
+      renderPresets(); return;
+    }
+
+    let net: number, tax: number, gross: number;
+    const steps: string[] = [];
+    const mult = 1 + rate / 100;
+
+    if (mode === 'add') {
+      net = amount;
+      tax = net * (rate / 100);
+      gross = net + tax;
+      steps.push(
+        `<div class="vt-step"><span class="vt-step-label">Net price</span><span class="vt-step-val">${money(net)}</span></div>`,
+        `<div class="vt-step"><span class="vt-step-label">Multiply by ${Number(mult.toFixed(4))} to add ${rate}%</span><span class="vt-step-val">${money(net)} × ${Number(mult.toFixed(4))}</span></div>`,
+        `<div class="vt-step"><span class="vt-step-label">Tax at ${rate}%</span><span class="vt-step-val">${money(tax)}</span></div>`,
+        `<div class="vt-step"><span class="vt-step-label">Gross price</span><span class="vt-step-val">${money(gross)}</span></div>`,
+      );
+    } else {
+      gross = amount;
+      net = gross / mult;
+      tax = gross - net;
+      const frac = vatFraction(rate);
+      steps.push(
+        `<div class="vt-step"><span class="vt-step-label">Gross price</span><span class="vt-step-val">${money(gross)}</span></div>`,
+        `<div class="vt-step"><span class="vt-step-label">Divide by ${Number(mult.toFixed(4))} — not subtract ${rate}%</span><span class="vt-step-val">${money(gross)} ÷ ${Number(mult.toFixed(4))}</span></div>`,
+        `<div class="vt-step"><span class="vt-step-label">Net price</span><span class="vt-step-val">${money(net)}</span></div>`,
+        `<div class="vt-step"><span class="vt-step-label">Tax removed${frac ? ` — the ${frac} fraction of the gross` : ''}</span><span class="vt-step-val">${money(tax)}</span></div>`,
+      );
+      if (rate > 0) {
+        const wrong = gross * (1 - rate / 100);
+        steps.push(`<div class="vt-step"><span class="vt-step-label">Subtracting ${rate}% instead would wrongly give</span><span class="vt-step-val">${money(wrong)}</span></div>`);
+      }
+    }
+
+    out.innerHTML =
+      `<div class="vt-result">
+        <div class="vt-card"><p class="vt-card-label">Net — before tax</p>
+          <p class="vt-card-value">${money(net)}</p></div>
+        <div class="vt-card"><p class="vt-card-label">Tax at ${esc(String(Number(rate.toFixed(4))))}%</p>
+          <p class="vt-card-value">${money(tax)}</p>
+          <p class="vt-card-note">${vatFraction(rate) ? `${vatFraction(rate)} of the gross` : '&nbsp;'}</p></div>
+        <div class="vt-card vt-card--primary"><p class="vt-card-label">Gross — total paid</p>
+          <p class="vt-card-value">${money(gross)}</p></div>
+      </div>
+      <div class="vt-steps"><p class="vt-steps-title">Working</p>${steps.join('')}</div>`;
+
+    renderPresets();
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.vt-mode-btn').forEach((b) =>
+    b.addEventListener('click', () => {
+      mode = b.dataset.mode as typeof mode;
+      document.querySelectorAll<HTMLButtonElement>('.vt-mode-btn').forEach((x) => {
+        const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-pressed', String(on));
+      });
+      $('vt-amount-label').textContent = mode === 'add' ? 'Price before tax (net)' : 'Price including tax (gross)';
+      calc();
+    }));
+
+  ['vt-amount', 'vt-rate'].forEach((id) => $(id).addEventListener('input', calc));
+
+  calc();
+</script>

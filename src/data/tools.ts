@@ -147,6 +147,70 @@ export const tools: Tool[] = [
     featured: false,
     isReady: true,
   },
+  {
+    slug: 'fraction-calculator',
+    name: 'Fraction Calculator',
+    shortDescription: 'Add, subtract, multiply and divide fractions.',
+    description:
+      'Work with fractions the easy way. Add, subtract, multiply or divide two fractions or mixed numbers, simplify a single fraction, and convert between decimals and fractions. Every answer shows the working, so it is useful for halving a recipe or reading a tape measure as well as for homework.',
+    category: 'math',
+    tags: [
+      'fraction calculator', 'add fractions', 'subtract fractions', 'multiply fractions',
+      'divide fractions', 'simplify fractions', 'mixed number calculator',
+      'decimal to fraction', 'fraction to decimal', 'fractions calculator with steps',
+    ],
+    featured: true,
+    isNew: true,
+    isReady: true,
+  },
+  {
+    slug: 'room-area-calculator',
+    name: 'Room Area & Material Calculator',
+    shortDescription: 'Work out room area, paint, flooring and tiles.',
+    description:
+      'Measure up a room and find out exactly what to buy. Calculates floor and wall area for rectangular, L-shaped, circular and triangular rooms, subtracts doors and windows, and tells you how many tins of paint, packs of flooring, tiles or rolls of wallpaper you need including a waste allowance.',
+    category: 'math',
+    tags: [
+      'area calculator', 'room area calculator', 'square footage calculator',
+      'square metre calculator', 'paint calculator', 'how much paint do I need',
+      'flooring calculator', 'tile calculator', 'wallpaper calculator', 'floor area',
+    ],
+    featured: true,
+    isNew: true,
+    isReady: true,
+  },
+  {
+    slug: 'weighted-average-calculator',
+    name: 'Weighted Average Calculator',
+    shortDescription: 'Average values that do not count equally.',
+    description:
+      'Calculate a weighted average where some values matter more than others — course grades, review scores, portfolio holdings, or any scored decision. Shows each item\'s contribution, compares the weighted result against the plain average, and handles weights given as percentages or plain numbers.',
+    category: 'math',
+    tags: [
+      'weighted average calculator', 'weighted mean', 'grade calculator',
+      'weighted grade calculator', 'weighted score', 'average with weights',
+      'GPA style average', 'weighted percentage calculator',
+    ],
+    featured: false,
+    isNew: true,
+    isReady: true,
+  },
+  {
+    slug: 'random-picker',
+    name: 'Random Picker & Number Generator',
+    shortDescription: 'Pick a winner, roll dice, or generate numbers.',
+    description:
+      'Draw a random winner from a list of names, generate random numbers in any range, shuffle a list into a random order, or roll dice and flip coins. Uses the browser\'s cryptographic random number generator with unbiased sampling, so every outcome is genuinely equally likely.',
+    category: 'math',
+    tags: [
+      'random picker', 'random name picker', 'random number generator',
+      'pick a winner', 'raffle picker', 'list randomiser', 'shuffle list',
+      'dice roller', 'coin flip', 'random team generator',
+    ],
+    featured: true,
+    isNew: true,
+    isReady: true,
+  },
   // Finance
   {
     slug: 'compound-interest-calculator',
@@ -218,6 +282,54 @@ export const tools: Tool[] = [
       'monthly mortgage payment',
       'PITI calculator',
       'house payment calculator',
+    ],
+    featured: true,
+    isNew: true,
+    isReady: true,
+  },
+  {
+    slug: 'discount-calculator',
+    name: 'Discount & Sale Price Calculator',
+    shortDescription: 'Work out a sale price and what you save.',
+    description:
+      'Find the real price of a sale item. Apply one discount or several stacked on top of each other, add tax if you need to, and see the final price alongside exactly how much you save and the true overall discount. Also works backwards to find the original price from a sale price.',
+    category: 'finance',
+    tags: [
+      'discount calculator', 'sale price calculator', 'percent off calculator',
+      'how much do I save', 'markdown calculator', 'stacked discount calculator',
+      'original price calculator', 'price after discount', 'percentage off',
+    ],
+    featured: true,
+    isNew: true,
+    isReady: true,
+  },
+  {
+    slug: 'vat-calculator',
+    name: 'VAT & Sales Tax Calculator',
+    shortDescription: 'Add tax to a price or strip it back out.',
+    description:
+      'Add VAT or sales tax to a net price, or work backwards to remove it from a gross price and reveal the amount before tax. Shows the net, the tax and the gross side by side, with common rates built in for quick selection.',
+    category: 'finance',
+    tags: [
+      'VAT calculator', 'sales tax calculator', 'add VAT', 'remove VAT',
+      'reverse VAT calculator', 'tax calculator', 'net to gross', 'gross to net',
+      'price plus tax', 'VAT backwards',
+    ],
+    featured: true,
+    isNew: true,
+    isReady: true,
+  },
+  {
+    slug: 'unit-price-calculator',
+    name: 'Unit Price Comparison',
+    shortDescription: 'Compare products to find the best value.',
+    description:
+      'Settle which pack is actually cheaper. Enter the price and size of any number of products, in any mix of grams, kilograms, millilitres, litres, ounces, pounds or plain items, and see the price per unit for each one with the best value highlighted and the saving spelled out.',
+    category: 'finance',
+    tags: [
+      'unit price calculator', 'price per unit', 'best value calculator',
+      'cost per kg', 'cost per 100g', 'price per litre', 'compare prices',
+      'which is cheaper', 'grocery price comparison', 'price per item',
     ],
     featured: true,
     isNew: true,

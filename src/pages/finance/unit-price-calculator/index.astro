@@ -1,0 +1,321 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'unit-price-calculator')!;
+
+const faqs = [
+  {
+    q: 'What is unit price and why does it matter?',
+    a: 'It is the cost of a single standard measure — per 100 g, per litre, per item — which lets you compare packs of different sizes directly. Without it you are guessing, and the guess is often wrong: the bigger pack is cheaper per unit only about three quarters of the time.',
+  },
+  {
+    q: 'Is the bigger pack always better value?',
+    a: 'No. Retailers know shoppers assume it is, and larger packs are regularly priced above the smaller ones per unit — particularly when the smaller size is the one on promotion. Multibuy offers can also work out dearer than simply buying several singles. Always check rather than assume.',
+  },
+  {
+    q: 'Can I compare grams against kilograms, or millilitres against litres?',
+    a: 'Yes. Pick whatever unit is printed on each pack and the calculator converts everything to a common basis before comparing. You can mix grams, kilograms, millilitres, litres, ounces, pounds and plain item counts in the same comparison.',
+  },
+  {
+    q: 'What about multibuy offers like three for two?',
+    a: 'Work out what you actually pay and what you actually get. For three-for-two on a £2 item, enter £4 as the price and three times the pack size as the quantity. The calculator then shows the true per-unit cost, which is the only fair way to compare it against a single large pack.',
+  },
+  {
+    q: 'Should I always buy the lowest unit price?',
+    a: 'Not blindly. The cheapest per unit is a false economy if the food spoils before you finish it, if you have nowhere to store it, or if you simply would not use that much. Unit price answers "which is cheaper per gram", not "which should I buy" — waste is the hidden cost that beats most bulk savings.',
+  },
+  {
+    q: 'Why do supermarket shelf labels sometimes disagree with this?',
+    a: 'Because different retailers normalise to different bases — one shows price per 100 g, another per kilogram, a third per serving. Comparing labels across shops is genuinely difficult for that reason. This tool puts everything on one basis of your choosing so the numbers line up.',
+  },
+  {
+    q: 'Does it handle any currency?',
+    a: 'Yes. Prices are unitless numbers, so enter pounds, dollars, euros or anything else as long as every row uses the same currency. The comparison is purely relative, so the currency never affects which option wins.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="Unit Price Calculator — Which Pack Is Better Value?"
+  seoDescription="Compare prices across different pack sizes. Enter price and size in any mix of units and see the cost per 100g, per litre or per item, with the best value highlighted."
+  alsoKnownAs={['Price per unit calculator', 'Cost per kg calculator', 'Best value comparison', 'Which is cheaper']}
+>
+  <div class="calc-cards" role="region" aria-label="Unit price comparison">
+
+    <div class="calc-card">
+      <p class="calc-card-title">Products to compare</p>
+      <div class="up-head">
+        <span>Name</span><span>Price</span><span>Size</span><span>Unit</span><span></span>
+      </div>
+      <div id="up-rows"></div>
+
+      <div class="calc-card-actions up-actions">
+        <button class="btn btn-secondary" id="up-add">Add product</button>
+        <label class="up-basis"><span>Show as price per</span>
+          <select id="up-basis" class="input" aria-label="Comparison basis">
+            <option value="auto" selected>Best fit</option>
+            <option value="100g">100 g</option>
+            <option value="kg">kilogram</option>
+            <option value="100ml">100 ml</option>
+            <option value="l">litre</option>
+            <option value="item">item</option>
+          </select>
+        </label>
+        <button class="btn btn-secondary" id="up-clear">Clear</button>
+      </div>
+    </div>
+
+    <div id="up-out" aria-live="polite"></div>
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="up-guide">
+    <h2 id="up-guide">Working Out Which Pack Is Actually Cheaper</h2>
+    <p>Supermarket pricing is deliberately hard to compare. Pack sizes are rarely round numbers, promotions apply to some sizes and not others, and shelf labels normalise to different bases from one shop to the next. Unit price cuts through all of it: reduce everything to the cost of one standard measure and the comparison becomes obvious.</p>
+
+    <h3>The Bigger Pack Is Not Always Cheaper</h3>
+    <p>This is the assumption retailers rely on. Larger sizes are frequently priced higher per unit than the medium one, especially when a smaller size is on promotion that week. The pattern has a name — <em>quantity surcharge</em> — and studies of grocery pricing find it on a meaningful share of products at any given time. The only defence is to check.</p>
+
+    <h3>How to Compare Properly</h3>
+    <ol>
+      <li>Use the <strong>weight or volume printed on the pack</strong>, not the pack's apparent size. Packaging is designed to look larger than its contents.</li>
+      <li>For multibuys, enter <strong>what you actually pay</strong> and <strong>what you actually get</strong>. Three for the price of two on a £2, 400 g item is £4 for 1,200 g.</li>
+      <li>Compare <strong>like with like</strong>. Drained weight versus total weight, or concentrate versus ready-to-drink, are not comparable.</li>
+      <li>Watch for <strong>shrinkflation</strong>. If a pack has quietly gone from 500 g to 450 g at the same price, the unit price rose by 11% even though the shelf price did not move.</li>
+    </ol>
+
+    <h3>Where Unit Price Stops Being the Right Answer</h3>
+    <p>The cheapest per gram is not automatically the best buy. Consider:</p>
+    <ul>
+      <li><strong>Waste.</strong> A bulk pack you only half use is worse value than a small one you finish. Throwing away a third of a cheap pack wipes out most bulk savings.</li>
+      <li><strong>Storage.</strong> Freezer and cupboard space has a real cost, even if it is not a cash one.</li>
+      <li><strong>Cash flow.</strong> Buying in bulk ties up money now to save later, which is not always the right trade.</li>
+      <li><strong>Quality differences.</strong> Unit price compares quantity, never what is in the pack.</li>
+    </ul>
+
+    <h3>Common Conversions</h3>
+    <table>
+      <thead><tr><th>Unit</th><th>Equals</th><th>Unit</th><th>Equals</th></tr></thead>
+      <tbody>
+        <tr><td>1 kg</td><td>1,000 g</td><td>1 litre</td><td>1,000 ml</td></tr>
+        <tr><td>1 lb</td><td>453.59 g</td><td>1 fl oz (UK)</td><td>28.41 ml</td></tr>
+        <tr><td>1 oz</td><td>28.35 g</td><td>1 pint (UK)</td><td>568.26 ml</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/finance/discount-calculator/">Discount &amp; Sale Price Calculator</a> — work out the price after an offer, then compare it here.</li>
+      <li><a href="/finance/vat-calculator/">VAT &amp; Sales Tax Calculator</a> — compare on a like-for-like tax basis.</li>
+      <li><a href="/math/percentage-calculator/">Percentage Calculator</a> — express a saving as a percentage.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<!-- is:global — rows and results are built at runtime with innerHTML, so Astro's
+     scoped data-astro-cid attribute never reaches them. Prefix: `up-`. -->
+<style is:global>
+  .up-head, .up-row { display:grid; grid-template-columns:1fr 5.5rem 5.5rem 6rem 2rem;
+    gap:.5rem; align-items:center; }
+  @media (max-width:640px) {
+    .up-head { display:none; }
+    .up-row { grid-template-columns:1fr 1fr; gap:.5rem;
+      padding:.75rem; margin-bottom:.75rem; border:1px solid var(--color-border);
+      border-radius:var(--radius-lg); background:var(--color-bg-secondary); }
+    .up-row .up-name { grid-column:1 / -1; }
+    .up-row .up-del { grid-column:2; justify-self:end; }
+  }
+  .up-head { font-size:var(--text-xs); font-weight:700; letter-spacing:.05em; text-transform:uppercase;
+    color:var(--color-text-muted); margin-bottom:.5rem; padding-bottom:.375rem;
+    border-bottom:1px solid var(--color-border); }
+  .up-row { margin-bottom:.5rem; }
+  .up-row input, .up-row select { padding:.5rem .625rem; font-size:var(--text-sm); }
+  .up-row input[type="number"] { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+  .up-del { background:none; border:none; color:var(--color-text-muted); font-size:var(--text-lg);
+    cursor:pointer; line-height:1; padding:0; }
+  .up-del:hover { color:#DC2626; }
+  .up-actions { margin-top:1.25rem; padding-top:1.25rem; border-top:1px solid var(--color-border);
+    align-items:center; }
+  .up-basis { display:flex; align-items:center; gap:.5rem; font-size:var(--text-sm);
+    font-weight:600; color:var(--color-text); }
+  .up-basis select { width:auto; }
+
+  .up-winner { background:var(--color-bg-card); border:1.5px solid var(--color-primary-muted);
+    border-radius:var(--radius-xl); padding:1.75rem 1.5rem; text-align:center; margin-bottom:.875rem; }
+  .up-winner-label { font-size:var(--text-xs); font-weight:700; letter-spacing:.07em;
+    text-transform:uppercase; color:var(--color-primary); margin-bottom:.5rem; }
+  .up-winner-name { font-size:clamp(1.5rem,6vw,2.25rem); font-weight:800; color:var(--color-text);
+    line-height:1.15; word-break:break-word; }
+  .up-winner-sub { font-size:var(--text-sm); color:var(--color-text-muted); margin-top:.75rem; }
+  .up-winner-sub b { color:#047857; font-weight:800; }
+  [data-theme="dark"] .up-winner-sub b { color:#6EE7B7; }
+
+  .up-table-card { background:var(--color-bg-card); border:1.5px solid var(--color-border);
+    border-radius:var(--radius-xl); overflow:hidden; }
+  .up-table-title { font-size:var(--text-xs); font-weight:700; letter-spacing:.07em;
+    text-transform:uppercase; color:var(--color-text-muted); padding:1.25rem 1.5rem .75rem; }
+  .up-table-wrap { overflow-x:auto; }
+  .up-table { width:100%; border-collapse:collapse; font-size:var(--text-sm); min-width:30rem; }
+  .up-table th { text-align:right; padding:.5rem 1rem; font-weight:700; font-size:var(--text-xs);
+    text-transform:uppercase; letter-spacing:.05em; color:var(--color-text-muted);
+    border-bottom:2px solid var(--color-border); white-space:nowrap; }
+  .up-table th:first-child, .up-table td:first-child { text-align:left; }
+  .up-table td { padding:.625rem 1rem; border-bottom:1px solid var(--color-border);
+    text-align:right; font-variant-numeric:tabular-nums; color:var(--color-text); }
+  .up-table tr:last-child td { border-bottom:none; }
+  .up-best td { background:color-mix(in srgb, #059669 12%, transparent); font-weight:700; }
+  .up-rank { display:inline-flex; align-items:center; justify-content:center;
+    width:1.375rem; height:1.375rem; border-radius:50%; background:var(--color-bg-secondary);
+    color:var(--color-text-muted); font-size:var(--text-xs); font-weight:800; margin-right:.5rem; }
+  .up-best .up-rank { background:#059669; color:#fff; }
+  .up-worse { color:#B91C1C; font-weight:700; }
+  [data-theme="dark"] .up-worse { color:#FCA5A5; }
+  .up-err { color:#DC2626; font-size:var(--text-sm); padding:1.25rem 1.5rem; }
+  [data-theme="dark"] .up-err { color:#FCA5A5; }
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: string) => String(s).replace(/[&<>"']/g,
+    (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]!));
+
+  const rowsEl = $('up-rows');
+
+  // Everything is normalised to a base unit per family: grams, millilitres, or items.
+  type Family = 'mass' | 'volume' | 'count';
+  const UNITS: Record<string, { label: string; family: Family; toBase: number }> = {
+    g:     { label: 'g',      family: 'mass',   toBase: 1 },
+    kg:    { label: 'kg',     family: 'mass',   toBase: 1000 },
+    oz:    { label: 'oz',     family: 'mass',   toBase: 28.349523125 },
+    lb:    { label: 'lb',     family: 'mass',   toBase: 453.59237 },
+    ml:    { label: 'ml',     family: 'volume', toBase: 1 },
+    l:     { label: 'litres', family: 'volume', toBase: 1000 },
+    flozuk:{ label: 'fl oz',  family: 'volume', toBase: 28.4130625 },
+    ptuk:  { label: 'pints',  family: 'volume', toBase: 568.26125 },
+    item:  { label: 'items',  family: 'count',  toBase: 1 },
+  };
+
+  const BASIS: Record<string, { label: string; family: Family; per: number }> = {
+    '100g':  { label: '100 g',  family: 'mass',   per: 100 },
+    'kg':    { label: 'kg',     family: 'mass',   per: 1000 },
+    '100ml': { label: '100 ml', family: 'volume', per: 100 },
+    'l':     { label: 'litre',  family: 'volume', per: 1000 },
+    'item':  { label: 'item',   family: 'count',  per: 1 },
+  };
+
+  const DEFAULTS: [string, string, string, string][] = [
+    ['Small pack', '3.20', '500', 'g'],
+    ['Medium pack', '4.50', '750', 'g'],
+    ['Large pack', '6.80', '1.2', 'kg'],
+  ];
+
+  function addRow(name = '', price = '', size = '', unit = 'g') {
+    const div = document.createElement('div');
+    div.className = 'up-row';
+    div.innerHTML =
+      `<input type="text" class="input up-name" placeholder="Product ${rowsEl.children.length + 1}" value="${esc(name)}" aria-label="Product name" />` +
+      `<input type="number" class="input up-price" step="any" min="0" placeholder="Price" value="${esc(price)}" aria-label="Price" />` +
+      `<input type="number" class="input up-size" step="any" min="0" placeholder="Size" value="${esc(size)}" aria-label="Size" />` +
+      `<select class="input up-unit" aria-label="Unit">` +
+      Object.entries(UNITS).map(([k, u]) => `<option value="${k}"${k === unit ? ' selected' : ''}>${esc(u.label)}</option>`).join('') +
+      `</select><button class="up-del" aria-label="Remove product">×</button>`;
+    div.querySelectorAll('input,select').forEach((e) => {
+      e.addEventListener('input', calc); e.addEventListener('change', calc);
+    });
+    div.querySelector('.up-del')!.addEventListener('click', () => {
+      div.remove();
+      if (rowsEl.children.length === 0) addRow();
+      calc();
+    });
+    rowsEl.appendChild(div);
+  }
+
+  const money = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const unitPrice = (v: number) =>
+    v < 0.01 ? v.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 })
+             : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+
+  function calc() {
+    const out = $('up-out');
+    const items = [...rowsEl.querySelectorAll('.up-row')].map((r, i) => {
+      const name = (r.querySelector('.up-name') as HTMLInputElement).value.trim() || `Product ${i + 1}`;
+      const price = Number((r.querySelector('.up-price') as HTMLInputElement).value);
+      const size = Number((r.querySelector('.up-size') as HTMLInputElement).value);
+      const unit = (r.querySelector('.up-unit') as HTMLSelectElement).value;
+      return { name, price, size, unit, u: UNITS[unit] };
+    }).filter((x) => Number.isFinite(x.price) && x.price > 0 && Number.isFinite(x.size) && x.size > 0);
+
+    if (items.length === 0) {
+      out.innerHTML = `<div class="up-table-card"><p class="up-err">Enter a price and a size for at least one product.</p></div>`;
+      return;
+    }
+
+    const families = new Set(items.map((x) => x.u.family));
+    if (families.size > 1) {
+      out.innerHTML = `<div class="up-table-card"><p class="up-err">These products are measured in different kinds of unit (${[...families].join(' and ')}), so they cannot be compared directly. Put weights against weights, volumes against volumes, or counts against counts.</p></div>`;
+      return;
+    }
+
+    const family = [...families][0];
+    let basisKey = ($('up-basis') as HTMLSelectElement).value;
+    if (basisKey === 'auto' || BASIS[basisKey]?.family !== family) {
+      basisKey = family === 'mass' ? '100g' : family === 'volume' ? '100ml' : 'item';
+    }
+    const basis = BASIS[basisKey];
+
+    const priced = items.map((x) => {
+      const baseQty = x.size * x.u.toBase;           // grams, millilitres or items
+      return { ...x, baseQty, per: (x.price / baseQty) * basis.per };
+    }).sort((a, b) => a.per - b.per);
+
+    const best = priced[0], worst = priced[priced.length - 1];
+    const savingPct = worst.per > 0 ? ((worst.per - best.per) / worst.per) * 100 : 0;
+
+    const rows = priced.map((p, i) => {
+      const vsBest = best.per > 0 ? ((p.per - best.per) / best.per) * 100 : 0;
+      return `<tr class="${i === 0 ? 'up-best' : ''}">
+        <td><span class="up-rank">${i + 1}</span>${esc(p.name)}</td>
+        <td>${money(p.price)}</td>
+        <td>${Number(p.size.toFixed(3))} ${esc(p.u.label)}</td>
+        <td>${unitPrice(p.per)}</td>
+        <td>${i === 0 ? 'best value' : `<span class="up-worse">+${vsBest.toFixed(1)}%</span>`}</td>
+      </tr>`;
+    }).join('');
+
+    const allSame = priced.length > 1 && Math.abs(worst.per - best.per) < 1e-9;
+
+    out.innerHTML =
+      `<div class="up-winner">
+        <p class="up-winner-label">${priced.length === 1 ? 'Unit price' : 'Best value'}</p>
+        <p class="up-winner-name">${esc(best.name)}</p>
+        <p class="up-winner-sub">
+          ${unitPrice(best.per)} per ${esc(basis.label)}${
+            priced.length > 1
+              ? allSame
+                ? ' — every option works out at exactly the same unit price.'
+                : ` — <b>${savingPct.toFixed(1)}% cheaper</b> per ${esc(basis.label)} than the most expensive option.`
+              : '.'}
+        </p>
+      </div>
+      <div class="up-table-card">
+        <p class="up-table-title">Ranked by price per ${esc(basis.label)}</p>
+        <div class="up-table-wrap"><table class="up-table">
+          <thead><tr><th>Product</th><th>Price</th><th>Size</th><th>Per ${esc(basis.label)}</th><th>vs best</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table></div>
+      </div>`;
+  }
+
+  $('up-add').addEventListener('click', () => { addRow(); calc(); });
+  $('up-basis').addEventListener('change', calc);
+  $('up-clear').addEventListener('click', () => {
+    rowsEl.innerHTML = '';
+    addRow(); addRow();
+    calc();
+  });
+
+  for (const [n, p, s, u] of DEFAULTS) addRow(n, p, s, u);
+  calc();
+</script>

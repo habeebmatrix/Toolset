@@ -19,10 +19,10 @@ source of truth in [`src/data/tools.ts`](src/data/tools.ts).
 ## Summary
 
 - **Categories:** 9
-- **Tools registered:** 33
-- **Tools live (ready):** 31
+- **Tools registered:** 40
+- **Tools live (ready):** 38
 - **Tools planned:** 2
-- **Built pages:** 44
+- **Built pages:** 51
 
 ---
 
@@ -35,6 +35,10 @@ Solve everyday math problems instantly — percentages, ratios, averages, and mo
 | Percentage Calculator | `percentage-calculator` | ✅ ⭐ | Find X% of Y, percentage change, increase/decrease, add/subtract a percentage. |
 | Ratio Calculator | `ratio-calculator` | ✅ | Simplify ratios, solve proportions, scale up or down. |
 | Average Calculator | `average-calculator` | ✅ | Mean, median, mode, and range from a list of numbers. |
+| Fraction Calculator | `fraction-calculator` | ✅ ⭐ 🆕 | Add/subtract/multiply/divide fractions and mixed numbers, simplify, decimal ↔ fraction, with working shown. |
+| Room Area & Material Calculator | `room-area-calculator` | ✅ ⭐ 🆕 | Floor and wall area for four room shapes, plus paint, flooring, tile and wallpaper quantities. |
+| Weighted Average Calculator | `weighted-average-calculator` | ✅ 🆕 | Weighted mean with per-item contribution and a comparison against the plain average. |
+| Random Picker & Number Generator | `random-picker` | ✅ ⭐ 🆕 | Draw winners, generate numbers, shuffle, deal teams, roll dice — unbiased crypto randomness. |
 
 ## 2. Finance
 **Slug:** `finance` · **Accent:** `#059669`
@@ -45,6 +49,9 @@ Smarter financial decisions — interest, loans, ROI, and savings.
 | Compound Interest Calculator | `compound-interest-calculator` | ✅ ⭐ | Growth with monthly/quarterly/annual compounding + year-by-year breakdown. |
 | Loan EMI Calculator | `loan-emi-calculator` | ✅ | Monthly repayment, total interest, full amortisation schedule. |
 | Tip Calculator | `tip-calculator` | ✅ | Calculate tips and split the bill between any number of people. |
+| Discount & Sale Price Calculator | `discount-calculator` | ✅ ⭐ 🆕 | Stacked discounts, optional tax, true saving, and reverse lookup of the original price. |
+| VAT & Sales Tax Calculator | `vat-calculator` | ✅ ⭐ 🆕 | Add or remove tax, showing net/tax/gross with the VAT fraction and the common subtract-instead-of-divide error. |
+| Unit Price Comparison | `unit-price-calculator` | ✅ ⭐ 🆕 | Compare any number of pack sizes across mass, volume or count units to find the best value. |
 | Investment Calculator (SIP & Lumpsum) | `investment-calculator` | ✅ ⭐ 🆕 | SIP, lumpsum, or both combined, with annual step-up and year-by-year growth. |
 | Mortgage Payment Calculator | `mortgage-calculator` | ✅ ⭐ 🆕 | Monthly payment with tax/insurance/HOA/PMI and amortisation by year and month. |
 

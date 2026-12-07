@@ -1,0 +1,437 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'fraction-calculator')!;
+
+const faqs = [
+  {
+    q: 'How do I add fractions with different denominators?',
+    a: 'Rewrite both fractions over a common denominator, add the numerators, then simplify. For example 1/2 + 1/3 becomes 3/6 + 2/6 = 5/6. The calculator shows this step so you can see where the common denominator came from rather than just getting an answer.',
+  },
+  {
+    q: 'Can I enter mixed numbers like 2 1/2?',
+    a: 'Yes. Type the whole number in the first box and the fraction in the two boxes beside it. The calculator converts it to an improper fraction internally, does the arithmetic, then gives you the answer back as both an improper fraction and a mixed number.',
+  },
+  {
+    q: 'How do I halve or double a recipe?',
+    a: 'To halve an amount, divide it by 2 — so 3/4 cup halved is 3/4 ÷ 2 = 3/8 cup. To double, multiply by 2. Use the division or multiplication mode with the second fraction set to 2/1, or just type 2 as a whole number.',
+  },
+  {
+    q: 'Why does dividing fractions mean flipping the second one?',
+    a: 'Dividing by a number is the same as multiplying by its reciprocal. Since 1/2 is half of a whole, dividing by 1/2 asks "how many halves fit in this?", which doubles the value. So a ÷ b/c becomes a × c/b. The calculator shows the flipped fraction in its working.',
+  },
+  {
+    q: 'How do I convert a decimal to a fraction?',
+    a: 'For a terminating decimal, write the digits over the matching power of ten and simplify — 0.375 becomes 375/1000, which reduces to 3/8. The converter does this exactly, and also offers the nearest simple fraction with a small denominator, which is what you want for tape measures and recipes.',
+  },
+  {
+    q: 'What is an improper fraction?',
+    a: 'One where the numerator is larger than the denominator, such as 7/4. It is perfectly valid and often easier to calculate with. A mixed number writes the same value as a whole part plus a fraction — 7/4 is 1 3/4. The calculator always gives you both.',
+  },
+  {
+    q: 'Does it simplify answers automatically?',
+    a: 'Yes. Every result is reduced to its lowest terms by dividing the numerator and denominator by their greatest common divisor. If you want to see a fraction simplified on its own, use the Simplify mode, which also shows the common factor it removed.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="Fraction Calculator — Add, Subtract, Multiply, Divide"
+  seoDescription="Free fraction calculator with steps. Add, subtract, multiply and divide fractions or mixed numbers, simplify, and convert decimals to fractions."
+  alsoKnownAs={['Adding fractions calculator', 'Mixed number calculator', 'Simplify fractions', 'Decimal to fraction converter']}
+>
+  <div class="calc-cards" role="region" aria-label="Fraction calculator">
+
+    <div class="calc-card">
+      <div class="fr-modes" role="group" aria-label="Mode">
+        <button class="fr-mode-btn active" data-mode="calc" aria-pressed="true">Calculate</button>
+        <button class="fr-mode-btn" data-mode="simplify" aria-pressed="false">Simplify</button>
+        <button class="fr-mode-btn" data-mode="convert" aria-pressed="false">Decimal ↔ fraction</button>
+      </div>
+
+      <!-- Calculate -->
+      <div class="fr-pane" id="fr-pane-calc">
+        <div class="fr-row">
+          <div class="fr-term">
+            <input type="number" id="fr-w1" class="input fr-whole" placeholder="0" aria-label="First whole number" />
+            <div class="fr-stack">
+              <input type="number" id="fr-n1" class="input fr-part" value="1" aria-label="First numerator" />
+              <span class="fr-bar"></span>
+              <input type="number" id="fr-d1" class="input fr-part" value="2" aria-label="First denominator" />
+            </div>
+          </div>
+
+          <select id="fr-op" class="input fr-op" aria-label="Operation">
+            <option value="+" selected>+</option>
+            <option value="-">−</option>
+            <option value="*">×</option>
+            <option value="/">÷</option>
+          </select>
+
+          <div class="fr-term">
+            <input type="number" id="fr-w2" class="input fr-whole" placeholder="0" aria-label="Second whole number" />
+            <div class="fr-stack">
+              <input type="number" id="fr-n2" class="input fr-part" value="1" aria-label="Second numerator" />
+              <span class="fr-bar"></span>
+              <input type="number" id="fr-d2" class="input fr-part" value="3" aria-label="Second denominator" />
+            </div>
+          </div>
+        </div>
+        <p class="fr-hint">Leave the small left-hand box empty for a plain fraction, or fill it in for a mixed number like 2 1/2.</p>
+      </div>
+
+      <!-- Simplify -->
+      <div class="fr-pane hidden" id="fr-pane-simplify">
+        <div class="fr-row">
+          <div class="fr-term">
+            <div class="fr-stack">
+              <input type="number" id="fr-sn" class="input fr-part" value="18" aria-label="Numerator to simplify" />
+              <span class="fr-bar"></span>
+              <input type="number" id="fr-sd" class="input fr-part" value="24" aria-label="Denominator to simplify" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Convert -->
+      <div class="fr-pane hidden" id="fr-pane-convert">
+        <label class="fr-label" for="fr-dec">Decimal</label>
+        <input type="number" id="fr-dec" class="input" step="any" value="0.375" aria-label="Decimal to convert" />
+      </div>
+
+      <div class="calc-card-actions fr-actions">
+        <button class="btn btn-secondary" id="fr-swap">Swap</button>
+        <button class="btn btn-secondary" id="fr-reset">Reset</button>
+      </div>
+    </div>
+
+    <div id="fr-out" aria-live="polite"></div>
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="fr-guide">
+    <h2 id="fr-guide">Fractions Without the Headache</h2>
+    <p>Most people meet fractions again long after school — halving a recipe, reading a tape measure, splitting a bill three ways, or working out how much of a job is done. This calculator gives the answer in every form you might need: lowest terms, as a mixed number, and as a decimal.</p>
+
+    <h3>The Four Operations</h3>
+    <table>
+      <thead><tr><th>Operation</th><th>Rule</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td>Add</td><td>Common denominator, add the tops</td><td>1/2 + 1/3 = 3/6 + 2/6 = 5/6</td></tr>
+        <tr><td>Subtract</td><td>Common denominator, subtract the tops</td><td>3/4 − 1/6 = 9/12 − 2/12 = 7/12</td></tr>
+        <tr><td>Multiply</td><td>Tops together, bottoms together</td><td>2/3 × 3/5 = 6/15 = 2/5</td></tr>
+        <tr><td>Divide</td><td>Flip the second, then multiply</td><td>3/4 ÷ 1/2 = 3/4 × 2/1 = 3/2 = 1 1/2</td></tr>
+      </tbody>
+    </table>
+    <p>Only addition and subtraction need a common denominator. Multiplication and division do not, which is why they are usually the easier pair despite feeling harder.</p>
+
+    <h3>In the Kitchen</h3>
+    <p>Scaling a recipe is just multiplication. To halve <strong>3/4 cup</strong>, multiply by 1/2 to get 3/8 cup. To make one and a half times a recipe, multiply every quantity by 3/2. The awkward moment usually comes when the answer is not a measuring-cup size — 3/8 cup is 6 tablespoons, and the decimal output here makes those conversions easier to spot.</p>
+
+    <h3>On a Tape Measure</h3>
+    <p>Imperial tapes are marked in halves, quarters, eighths and sixteenths. If a calculation gives you 0.42 inches, no mark matches it exactly — you want the nearest sixteenth, which is 7/16 (0.4375). The decimal converter here offers the nearest simple fraction for exactly this reason, so you can go straight from a measurement to a mark you can actually find.</p>
+
+    <h3>Quick Decimal Equivalents</h3>
+    <table>
+      <thead><tr><th>Fraction</th><th>Decimal</th><th>Fraction</th><th>Decimal</th></tr></thead>
+      <tbody>
+        <tr><td>1/8</td><td>0.125</td><td>1/3</td><td>0.333…</td></tr>
+        <tr><td>1/4</td><td>0.25</td><td>2/3</td><td>0.666…</td></tr>
+        <tr><td>3/8</td><td>0.375</td><td>1/5</td><td>0.2</td></tr>
+        <tr><td>1/2</td><td>0.5</td><td>1/6</td><td>0.1666…</td></tr>
+        <tr><td>5/8</td><td>0.625</td><td>1/16</td><td>0.0625</td></tr>
+        <tr><td>3/4</td><td>0.75</td><td>1/32</td><td>0.03125</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/math/percentage-calculator/">Percentage Calculator</a> — the other way of expressing a part of a whole.</li>
+      <li><a href="/math/ratio-calculator/">Ratio Calculator</a> — simplify ratios and solve proportions.</li>
+      <li><a href="/math/room-area-calculator/">Room Area &amp; Material Calculator</a> — where fractional measurements usually end up.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<!-- is:global — results are built at runtime with innerHTML, so Astro's scoped
+     data-astro-cid attribute never reaches them. Selectors are `fr-` prefixed. -->
+<style is:global>
+  .fr-modes { display:flex; flex-wrap:wrap; gap:.375rem; background:var(--color-bg-secondary);
+    padding:.3125rem; border-radius:var(--radius-lg); margin-bottom:1.5rem; }
+  .fr-mode-btn { flex:1; min-width:8rem; padding:.5rem .875rem; border:none; background:transparent;
+    color:var(--color-text-muted); font-size:var(--text-sm); font-weight:600;
+    border-radius:calc(var(--radius-lg) - 3px); cursor:pointer; transition:background .15s,color .15s; }
+  .fr-mode-btn.active { background:var(--color-bg-card); color:var(--color-primary); box-shadow:0 1px 3px rgba(0,0,0,.1); }
+
+  .fr-row { display:flex; align-items:center; justify-content:center; gap:1rem; flex-wrap:wrap; }
+  .fr-term { display:flex; align-items:center; gap:.5rem; }
+  .fr-whole { width:3.5rem; text-align:center; font-size:var(--text-lg); font-weight:700; padding:.5rem .25rem; }
+  .fr-stack { display:flex; flex-direction:column; align-items:center; gap:.25rem; }
+  .fr-part { width:4.5rem; text-align:center; font-size:var(--text-lg); font-weight:700; padding:.375rem .25rem; }
+  .fr-bar { display:block; width:4.5rem; height:2px; background:var(--color-text); border-radius:2px; }
+  .fr-op { width:auto; min-width:4rem; text-align:center; font-size:var(--text-xl); font-weight:700; padding:.5rem; }
+  .fr-hint { font-size:var(--text-xs); color:var(--color-text-muted); margin-top:1rem; text-align:center; }
+  .fr-label { display:block; font-size:var(--text-sm); font-weight:600; color:var(--color-text); margin-bottom:.4375rem; }
+  .fr-actions { margin-top:1.5rem; padding-top:1.25rem; border-top:1px solid var(--color-border); }
+
+  .fr-answer { background:var(--color-bg-card); border:1.5px solid var(--color-primary-muted);
+    border-radius:var(--radius-xl); padding:1.5rem; margin-bottom:.875rem; text-align:center; }
+  .fr-answer-label { font-size:var(--text-xs); font-weight:700; letter-spacing:.07em;
+    text-transform:uppercase; color:var(--color-primary); margin-bottom:.75rem; }
+  .fr-big { display:inline-flex; align-items:center; gap:.5rem; font-size:clamp(2rem,7vw,3rem);
+    font-weight:800; color:var(--color-text); line-height:1; }
+  .fr-big-stack { display:inline-flex; flex-direction:column; align-items:center; line-height:1.05; }
+  .fr-big-stack span:first-child { border-bottom:3px solid currentColor; padding:0 .25rem .125rem; }
+  .fr-big-stack span:last-child { padding:.125rem .25rem 0; }
+  .fr-forms { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:center; margin-top:1.25rem; }
+  .fr-form { background:var(--color-bg-secondary); border:1px solid var(--color-border);
+    border-radius:var(--radius-md); padding:.375rem .625rem; font-size:var(--text-xs); color:var(--color-text-muted); }
+  .fr-form b { color:var(--color-text); font-weight:700; }
+
+  .fr-steps { background:var(--color-bg-card); border:1.5px solid var(--color-border);
+    border-radius:var(--radius-xl); padding:1.5rem; }
+  .fr-steps-title { font-size:var(--text-xs); font-weight:700; letter-spacing:.07em;
+    text-transform:uppercase; color:var(--color-text-muted); margin-bottom:.875rem; }
+  .fr-step { display:flex; gap:.75rem; font-size:var(--text-sm); color:var(--color-text);
+    padding:.4375rem 0; border-bottom:1px solid var(--color-border); }
+  .fr-step:last-child { border-bottom:none; }
+  .fr-step-n { flex-shrink:0; width:1.375rem; height:1.375rem; border-radius:50%;
+    background:var(--color-primary-light); color:var(--color-primary);
+    font-size:var(--text-xs); font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .fr-err { color:#DC2626; font-size:var(--text-sm); }
+  [data-theme="dark"] .fr-err { color:#FCA5A5; }
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: string) => String(s).replace(/[&<>"']/g,
+    (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]!));
+
+  let mode: 'calc' | 'simplify' | 'convert' = 'calc';
+
+  const gcd = (a: number, b: number): number => { a=Math.abs(a); b=Math.abs(b); while(b){[a,b]=[b,a%b];} return a||1; };
+
+  interface Frac { n: number; d: number }
+
+  function reduce(f: Frac): Frac {
+    if (f.d === 0) return f;
+    const g = gcd(f.n, f.d);
+    let n = f.n / g, d = f.d / g;
+    if (d < 0) { n = -n; d = -d; }   // keep the sign on the numerator
+    return { n, d };
+  }
+
+  const num = (id: string) => {
+    const v = ($(id) as HTMLInputElement).value.trim();
+    return v === '' ? null : Number(v);
+  };
+
+  /** Move any negative sign off the denominator and onto the numerator. */
+  const normSign = (f: Frac): Frac => (f.d < 0 ? { n: -f.n, d: -f.d } : f);
+
+  /**
+   * Mixed number → improper fraction. When a whole part is present its sign
+   * governs the whole value (-2 1/2 is -5/2); otherwise the fraction's own
+   * sign applies.
+   */
+  function readTerm(w: string, n: string, d: string): Frac | string {
+    const whole = num(w) ?? 0;
+    const nn = num(n), dd = num(d);
+    if (nn === null || dd === null) return 'Enter both a numerator and a denominator.';
+    if (!Number.isInteger(whole) || !Number.isInteger(nn) || !Number.isInteger(dd)) return 'Fractions need whole numbers.';
+    if (dd === 0) return 'A denominator cannot be zero.';
+    if (whole === 0) return normSign({ n: nn, d: dd });
+    const sign = whole < 0 ? -1 : 1;
+    return normSign({ n: sign * (Math.abs(whole) * Math.abs(dd) + Math.abs(nn)), d: Math.abs(dd) });
+  }
+
+  const mixed = (f: Frac) => {
+    const w = Math.trunc(f.n / f.d);
+    const r = Math.abs(f.n % f.d);
+    return { w, n: r, d: f.d };
+  };
+
+  function fracHtml(f: Frac): string {
+    if (f.d === 1) return `<span>${f.n}</span>`;
+    return `<span class="fr-big-stack"><span>${Math.abs(f.n)}</span><span>${f.d}</span></span>`;
+  }
+
+  function bigAnswer(f: Frac): string {
+    const neg = f.n < 0;
+    if (f.d === 1) return `<span class="fr-big">${f.n}</span>`;
+    return `<span class="fr-big">${neg ? '−' : ''}${fracHtml(f)}</span>`;
+  }
+
+  const txt = (f: Frac) => (f.d === 1 ? String(f.n) : `${f.n}/${f.d}`);
+
+  function mixedTxt(f: Frac): string {
+    if (f.d === 1) return String(f.n);
+    const m = mixed(f);
+    if (m.w === 0) return `${f.n}/${f.d}`;
+    return `${m.w} ${m.n}/${m.d}`;
+  }
+
+  function forms(f: Frac): string {
+    const dec = f.n / f.d;
+    const items = [
+      `Decimal <b>${Number(dec.toFixed(6))}</b>`,
+      `Percentage <b>${Number((dec * 100).toFixed(4))}%</b>`,
+    ];
+    if (f.d !== 1 && Math.abs(f.n) > f.d) items.unshift(`Mixed number <b>${esc(mixedTxt(f))}</b>`);
+    if (f.d !== 1) items.unshift(`Improper <b>${esc(txt(f))}</b>`);
+    return `<div class="fr-forms">${items.map((i) => `<span class="fr-form">${i}</span>`).join('')}</div>`;
+  }
+
+  const steps = (list: string[]) =>
+    `<div class="fr-steps"><p class="fr-steps-title">Working</p>` +
+    list.map((s, i) => `<div class="fr-step"><span class="fr-step-n">${i + 1}</span><span>${s}</span></div>`).join('') +
+    `</div>`;
+
+  const errBox = (m: string) => `<div class="fr-steps"><p class="fr-err">${esc(m)}</p></div>`;
+
+  /** Nearest fraction with denominator ≤ maxD, via continued fractions. */
+  function nearest(x: number, maxD: number): Frac {
+    let bestN = Math.round(x), bestD = 1, bestErr = Math.abs(x - bestN);
+    let h1 = 1, h0 = 0, k1 = 0, k0 = 1, b = x;
+    for (let i = 0; i < 40; i++) {
+      const a = Math.floor(b);
+      const h2 = a * h1 + h0, k2 = a * k1 + k0;
+      if (k2 > maxD) break;
+      h0 = h1; h1 = h2; k0 = k1; k1 = k2;
+      const err = Math.abs(x - h1 / k1);
+      if (err < bestErr) { bestErr = err; bestN = h1; bestD = k1; }
+      if (b === a) break;
+      b = 1 / (b - a);
+    }
+    return reduce({ n: bestN, d: bestD });
+  }
+
+  function calc() {
+    const out = $('fr-out');
+
+    if (mode === 'simplify') {
+      const n = num('fr-sn'), d = num('fr-sd');
+      if (n === null || d === null) { out.innerHTML = errBox('Enter both numbers.'); return; }
+      if (!Number.isInteger(n) || !Number.isInteger(d)) { out.innerHTML = errBox('Fractions need whole numbers.'); return; }
+      if (d === 0) { out.innerHTML = errBox('A denominator cannot be zero.'); return; }
+      const g = gcd(n, d);
+      const r = reduce({ n, d });
+      out.innerHTML =
+        `<div class="fr-answer"><p class="fr-answer-label">Simplified</p>${bigAnswer(r)}${forms(r)}</div>` +
+        steps(g === 1
+          ? [`${n} and ${d} share no common factor other than 1, so ${n}/${d} is already in its lowest terms.`]
+          : [`The greatest common divisor of ${Math.abs(n)} and ${Math.abs(d)} is <strong>${g}</strong>.`,
+             `Divide both parts by ${g}: ${n} ÷ ${g} = ${n / g}, and ${d} ÷ ${g} = ${d / g}.`,
+             `So ${n}/${d} simplifies to <strong>${esc(txt(r))}</strong>.`]);
+      return;
+    }
+
+    if (mode === 'convert') {
+      const v = num('fr-dec');
+      if (v === null || !Number.isFinite(v)) { out.innerHTML = errBox('Enter a decimal number.'); return; }
+      const s = String(v);
+      const decimals = s.includes('.') ? s.split('.')[1].length : 0;
+      const pow = Math.pow(10, decimals);
+      const exact = reduce({ n: Math.round(v * pow), d: pow });
+      const near = nearest(v, 64);
+      const same = near.n === exact.n && near.d === exact.d;
+      out.innerHTML =
+        `<div class="fr-answer"><p class="fr-answer-label">As a fraction</p>${bigAnswer(exact)}${forms(exact)}</div>` +
+        steps([
+          decimals === 0
+            ? `${v} is a whole number, so it is simply ${v}/1.`
+            : `${v} has ${decimals} decimal place${decimals === 1 ? '' : 's'}, so write it as ${Math.round(v * pow)}/${pow}.`,
+          decimals === 0 ? 'Nothing to simplify.'
+            : `Divide both parts by their greatest common divisor (${gcd(Math.round(v * pow), pow)}) to get <strong>${esc(txt(exact))}</strong>.`,
+          same
+            ? `This is already a simple fraction, so it is the one to use on a tape measure or in a recipe.`
+            : `The nearest simple fraction with a denominator of 64 or less is <strong>${esc(txt(near))}</strong> (${Number((near.n / near.d).toFixed(5))}) — usually the one you want for measuring.`,
+        ]);
+      return;
+    }
+
+    // Calculate mode
+    const a = readTerm('fr-w1', 'fr-n1', 'fr-d1');
+    const b = readTerm('fr-w2', 'fr-n2', 'fr-d2');
+    if (typeof a === 'string') { out.innerHTML = errBox(a); return; }
+    if (typeof b === 'string') { out.innerHTML = errBox(b); return; }
+
+    const op = ($('fr-op') as HTMLSelectElement).value;
+    const working: string[] = [];
+    const aTxt = esc(txt(a)), bTxt = esc(txt(b));
+
+    if (num('fr-w1')) working.push(`Convert the first mixed number to an improper fraction: <strong>${aTxt}</strong>.`);
+    if (num('fr-w2')) working.push(`Convert the second mixed number to an improper fraction: <strong>${bTxt}</strong>.`);
+
+    let raw: Frac;
+    if (op === '+' || op === '-') {
+      const common = (a.d * b.d) / gcd(a.d, b.d);   // least common denominator
+      const an = a.n * (common / a.d), bn = b.n * (common / b.d);
+      if (a.d !== b.d) {
+        working.push(`The least common denominator of ${a.d} and ${b.d} is <strong>${common}</strong>.`);
+        working.push(`Rewrite both over ${common}: ${aTxt} = ${an}/${common}, and ${bTxt} = ${bn}/${common}.`);
+      }
+      raw = { n: op === '+' ? an + bn : an - bn, d: common };
+      working.push(`${op === '+' ? 'Add' : 'Subtract'} the numerators: ${an} ${op === '+' ? '+' : '−'} ${bn} = ${raw.n}, over ${common}.`);
+    } else if (op === '*') {
+      raw = { n: a.n * b.n, d: a.d * b.d };
+      working.push(`Multiply the numerators and the denominators: (${a.n} × ${b.n}) / (${a.d} × ${b.d}) = ${raw.n}/${raw.d}.`);
+    } else {
+      if (b.n === 0) { out.innerHTML = errBox('You cannot divide by zero.'); return; }
+      working.push(`Flip the second fraction: ${bTxt} becomes ${esc(txt({ n: b.d, d: b.n }))}.`);
+      raw = { n: a.n * b.d, d: a.d * b.n };
+      working.push(`Then multiply: (${a.n} × ${b.d}) / (${a.d} × ${b.n}) = ${raw.n}/${raw.d}.`);
+    }
+
+    const res = reduce(raw);
+    const g = gcd(raw.n, raw.d);
+    if (g > 1) working.push(`Simplify by dividing both parts by ${g}: <strong>${esc(txt(res))}</strong>.`);
+    if (res.d !== 1 && Math.abs(res.n) > res.d) working.push(`As a mixed number that is <strong>${esc(mixedTxt(res))}</strong>.`);
+
+    out.innerHTML =
+      `<div class="fr-answer"><p class="fr-answer-label">Answer</p>${bigAnswer(res)}${forms(res)}</div>` +
+      steps(working);
+  }
+
+  function setMode(m: typeof mode) {
+    mode = m;
+    document.querySelectorAll<HTMLButtonElement>('.fr-mode-btn').forEach((b) => {
+      const on = b.dataset.mode === m;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    (['calc', 'simplify', 'convert'] as const).forEach((p) =>
+      $(`fr-pane-${p}`).classList.toggle('hidden', p !== m));
+    $('fr-swap').classList.toggle('hidden', m !== 'calc');
+    calc();
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.fr-mode-btn').forEach((b) =>
+    b.addEventListener('click', () => setMode(b.dataset.mode as typeof mode)));
+
+  ['fr-w1','fr-n1','fr-d1','fr-w2','fr-n2','fr-d2','fr-op','fr-sn','fr-sd','fr-dec'].forEach((id) => {
+    $(id).addEventListener('input', calc);
+    $(id).addEventListener('change', calc);
+  });
+
+  $('fr-swap').addEventListener('click', () => {
+    const pairs: [string, string][] = [['fr-w1','fr-w2'],['fr-n1','fr-n2'],['fr-d1','fr-d2']];
+    for (const [x, y] of pairs) {
+      const ex = $(x) as HTMLInputElement, ey = $(y) as HTMLInputElement;
+      [ex.value, ey.value] = [ey.value, ex.value];
+    }
+    calc();
+  });
+
+  $('fr-reset').addEventListener('click', () => {
+    const d: Record<string, string> = { 'fr-w1':'', 'fr-n1':'1', 'fr-d1':'2', 'fr-w2':'', 'fr-n2':'1', 'fr-d2':'3',
+      'fr-sn':'18', 'fr-sd':'24', 'fr-dec':'0.375' };
+    Object.entries(d).forEach(([k, v]) => (($(k) as HTMLInputElement).value = v));
+    ($('fr-op') as HTMLSelectElement).value = '+';
+    calc();
+  });
+
+  calc();
+</script>

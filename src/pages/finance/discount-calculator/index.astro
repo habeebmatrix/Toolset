@@ -1,0 +1,309 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'discount-calculator')!;
+
+const faqs = [
+  {
+    q: 'How do I work out a percentage off in my head?',
+    a: 'Find 10% by moving the decimal point one place left, then build from there. For 30% off £45: 10% is £4.50, so 30% is £13.50, leaving £31.50. For 15%, take 10% and add half of it again. It is close enough for a shop aisle, and this calculator gives you the exact figure.',
+  },
+  {
+    q: 'Do stacked discounts add together?',
+    a: 'No, and this is where shops make money on the confusion. "30% off, then an extra 20% off" is not 50% off. The second discount applies to the already-reduced price, so £100 becomes £70 and then £56 — a true discount of 44%, not 50%. The calculator shows the real combined figure.',
+  },
+  {
+    q: 'Should tax be added before or after the discount?',
+    a: 'After, in almost every case. Retailers discount the pre-tax price and then calculate tax on what you actually pay. This calculator applies tax last for that reason. In the UK and most of Europe the shelf price already includes VAT, so you would normally leave the tax field at zero.',
+  },
+  {
+    q: 'How do I find the original price from a sale price?',
+    a: 'Divide rather than multiply. If an item is £56 after 30% off, you are paying 70% of the original, so the original was 56 ÷ 0.70 = £80. Switch to "Find the original price" mode and the calculator does it for you — useful for checking whether a "was" price is genuine.',
+  },
+  {
+    q: 'What is the difference between a discount and a margin?',
+    a: 'A discount is measured against the original selling price; a margin is measured against the final selling price and concerns the seller\'s profit. Taking 20% off a £50 item gives £40 — but if that item cost the shop £30, their margin on the sale is 25%, not 20%. They answer different questions.',
+  },
+  {
+    q: 'Is "50% off" ever actually 50% off?',
+    a: 'Only if the "was" price was genuinely charged for a meaningful period. Rules vary by country, but the common test is that the higher price must have been the real selling price recently. Working backwards from the sale price with this calculator is a quick way to sanity-check whether a claimed original looks plausible.',
+  },
+  {
+    q: 'Does this work with any currency?',
+    a: 'Yes. The numbers are unitless, so enter pounds, dollars, euros, rupees or anything else — just keep every figure in the same currency. The percentages behave identically whatever the currency.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="Discount Calculator — Sale Price &amp; What You Save"
+  seoDescription="Work out the sale price after one or several stacked discounts, see exactly how much you save, and find the original price from a discounted one."
+  alsoKnownAs={['Sale price calculator', 'Percent off calculator', 'How much do I save', 'Original price calculator']}
+>
+  <div class="calc-cards" role="region" aria-label="Discount calculator">
+
+    <div class="calc-card">
+      <div class="dc-modes" role="group" aria-label="Mode">
+        <button class="dc-mode-btn active" data-mode="forward" aria-pressed="true">Find the sale price</button>
+        <button class="dc-mode-btn" data-mode="reverse" aria-pressed="false">Find the original price</button>
+      </div>
+
+      <!-- Forward -->
+      <div class="dc-pane" id="dc-pane-forward">
+        <label class="dc-f"><span>Original price</span>
+          <input type="number" id="dc-price" class="input dc-money" step="any" min="0" value="45" aria-label="Original price" /></label>
+
+        <p class="dc-sub">Discounts — applied one after another</p>
+        <div id="dc-discounts"></div>
+        <button class="btn btn-secondary dc-add" id="dc-add">Add another discount</button>
+
+        <div class="dc-extra">
+          <label class="dc-f"><span>Tax added at the till (%)</span>
+            <input type="number" id="dc-tax" class="input dc-money" step="any" min="0" value="0" aria-label="Tax percentage" /></label>
+          <p class="dc-hint">Leave at 0 if the price already includes tax, as UK and EU shelf prices do.</p>
+        </div>
+      </div>
+
+      <!-- Reverse -->
+      <div class="dc-pane hidden" id="dc-pane-reverse">
+        <div class="dc-grid">
+          <label class="dc-f"><span>Price you paid</span>
+            <input type="number" id="dc-paid" class="input dc-money" step="any" min="0" value="56" aria-label="Price paid" /></label>
+          <label class="dc-f"><span>Discount that was applied (%)</span>
+            <input type="number" id="dc-rpct" class="input dc-money" step="any" min="0" max="99.99" value="30" aria-label="Discount percentage" /></label>
+        </div>
+      </div>
+    </div>
+
+    <div id="dc-out" aria-live="polite"></div>
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="dc-guide">
+    <h2 id="dc-guide">Working Out What You Actually Pay</h2>
+    <p>A single discount is easy arithmetic. The trouble starts when shops stack offers, quote a percentage off an inflated "was" price, or add tax at the till. This calculator handles all three so you can see the real number before you get to the counter.</p>
+
+    <h3>Why Stacked Discounts Are Smaller Than They Look</h3>
+    <p>"30% off, plus an extra 20% off at the checkout" sounds like half price. It is not. Each discount applies to whatever is left after the previous one:</p>
+    <table>
+      <thead><tr><th>Step</th><th>Calculation</th><th>Price</th></tr></thead>
+      <tbody>
+        <tr><td>Start</td><td>—</td><td>£100.00</td></tr>
+        <tr><td>30% off</td><td>100 × 0.70</td><td>£70.00</td></tr>
+        <tr><td>Extra 20% off</td><td>70 × 0.80</td><td>£56.00</td></tr>
+        <tr><td><strong>True discount</strong></td><td>1 − (0.70 × 0.80)</td><td><strong>44%</strong></td></tr>
+      </tbody>
+    </table>
+    <p>The shortcut is to multiply what remains, not add what is removed. Two 50% discounts leave 0.5 × 0.5 = 25% of the price, which is a 75% discount — never free, no matter how many you stack.</p>
+
+    <h3>Mental Maths for the Shop Aisle</h3>
+    <ul>
+      <li><strong>10%</strong> — move the decimal point one place left.</li>
+      <li><strong>20%</strong> — find 10% and double it.</li>
+      <li><strong>5%</strong> — find 10% and halve it.</li>
+      <li><strong>15%</strong> — 10% plus half of that again.</li>
+      <li><strong>25%</strong> — quarter it, or halve it twice.</li>
+      <li><strong>33%</strong> — close enough to dividing by three.</li>
+    </ul>
+
+    <h3>Checking a "Was" Price</h3>
+    <p>Working backwards is the most useful trick here. If something is £56 after a claimed 30% off, the original must have been £80 — because you paid 70% of it, and 56 ÷ 0.70 = 80. If the ticket says the original was £120, the discount being claimed is really 53%, not 30%. Use the reverse mode to test whether the numbers on a label are internally consistent.</p>
+
+    <h3>Discount Is Not Margin</h3>
+    <p>These get mixed up constantly. A discount is measured against the price the customer sees. A margin is measured against the seller's revenue and tells you their profit share. A 20% discount on a £50 item gives £40; if the shop paid £30 for it, their margin is (40 − 30) ÷ 40 = 25%. One is a customer saving, the other is a seller's profit — never compare them directly.</p>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/finance/vat-calculator/">VAT &amp; Sales Tax Calculator</a> — add or strip tax from a price.</li>
+      <li><a href="/finance/unit-price-calculator/">Unit Price Comparison</a> — check whether the discounted pack is still the best value.</li>
+      <li><a href="/math/percentage-calculator/">Percentage Calculator</a> — the general-purpose percentage tool.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<!-- is:global — results and discount rows are built at runtime with innerHTML, so
+     Astro's scoped data-astro-cid attribute never reaches them. Prefix: `dc-`. -->
+<style is:global>
+  .dc-modes { display:flex; flex-wrap:wrap; gap:.375rem; background:var(--color-bg-secondary);
+    padding:.3125rem; border-radius:var(--radius-lg); margin-bottom:1.5rem; }
+  .dc-mode-btn { flex:1; min-width:11rem; padding:.5rem .875rem; border:none; background:transparent;
+    color:var(--color-text-muted); font-size:var(--text-sm); font-weight:600;
+    border-radius:calc(var(--radius-lg) - 3px); cursor:pointer; transition:background .15s,color .15s; }
+  .dc-mode-btn.active { background:var(--color-bg-card); color:var(--color-primary); box-shadow:0 1px 3px rgba(0,0,0,.1); }
+
+  .dc-f { display:flex; flex-direction:column; gap:.4375rem; }
+  .dc-f > span { font-size:var(--text-sm); font-weight:600; color:var(--color-text); }
+  .dc-money { text-align:right; font-variant-numeric:tabular-nums; font-weight:700; font-size:var(--text-lg); }
+  .dc-grid { display:grid; grid-template-columns:1fr; gap:1rem; }
+  @media (min-width:560px) { .dc-grid { grid-template-columns:repeat(2,1fr); } }
+
+  .dc-sub { font-size:var(--text-sm); font-weight:600; color:var(--color-text);
+    margin:1.5rem 0 .75rem; padding-top:1.25rem; border-top:1px solid var(--color-border); }
+  .dc-disc-row { display:grid; grid-template-columns:1fr auto auto; gap:.5rem;
+    align-items:center; margin-bottom:.5rem; }
+  .dc-disc-row input { text-align:right; font-variant-numeric:tabular-nums; font-weight:700; }
+  .dc-disc-unit { font-size:var(--text-sm); font-weight:700; color:var(--color-text-muted); width:auto; }
+  .dc-del { background:none; border:none; color:var(--color-text-muted); font-size:var(--text-lg);
+    cursor:pointer; line-height:1; padding:0 .25rem; }
+  .dc-del:hover { color:#DC2626; }
+  .dc-add { margin-top:.25rem; }
+  .dc-extra { margin-top:1.5rem; padding-top:1.25rem; border-top:1px solid var(--color-border); }
+  .dc-hint { font-size:var(--text-xs); color:var(--color-text-muted); margin-top:.5rem; }
+
+  .dc-result { background:var(--color-bg-card); border:1.5px solid var(--color-primary-muted);
+    border-radius:var(--radius-xl); padding:1.75rem 1.5rem; text-align:center; margin-bottom:.875rem; }
+  .dc-headline { font-size:var(--text-lg); color:var(--color-text); line-height:1.5; }
+  .dc-headline b { font-weight:800; }
+  .dc-big { display:block; font-size:clamp(2.25rem,9vw,3.5rem); font-weight:800;
+    color:var(--color-primary); font-variant-numeric:tabular-nums; line-height:1.05; margin:.5rem 0; }
+  .dc-save { font-size:var(--text-sm); color:var(--color-text-muted); margin-top:.75rem; }
+  .dc-save b { color:#047857; font-weight:800; }
+  [data-theme="dark"] .dc-save b { color:#6EE7B7; }
+
+  .dc-steps { background:var(--color-bg-card); border:1.5px solid var(--color-border);
+    border-radius:var(--radius-xl); padding:0; overflow:hidden; }
+  .dc-steps-title { font-size:var(--text-xs); font-weight:700; letter-spacing:.07em;
+    text-transform:uppercase; color:var(--color-text-muted); padding:1.25rem 1.5rem .5rem; }
+  .dc-step { display:flex; align-items:baseline; justify-content:space-between; gap:1rem;
+    padding:.625rem 1.5rem; border-bottom:1px solid var(--color-border); font-size:var(--text-sm); }
+  .dc-step:last-child { border-bottom:none; }
+  .dc-step-label { color:var(--color-text-muted); }
+  .dc-step-val { font-weight:700; color:var(--color-text); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .dc-step--total { background:var(--color-bg-secondary); }
+  .dc-step--total .dc-step-label, .dc-step--total .dc-step-val { color:var(--color-primary); font-weight:800; }
+  .dc-err { color:#DC2626; font-size:var(--text-sm); padding:1.25rem 1.5rem; }
+  [data-theme="dark"] .dc-err { color:#FCA5A5; }
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: string) => String(s).replace(/[&<>"']/g,
+    (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]!));
+
+  let mode: 'forward' | 'reverse' = 'forward';
+  const discEl = $('dc-discounts');
+
+  const money = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pct = (v: number) => `${Number(v.toFixed(2))}%`;
+
+  function addDiscount(value = '30', type = 'pct') {
+    const row = document.createElement('div');
+    row.className = 'dc-disc-row';
+    row.innerHTML =
+      `<input type="number" class="input dc-dv" step="any" min="0" value="${esc(value)}" aria-label="Discount amount" />` +
+      `<select class="input dc-disc-unit dc-dt" aria-label="Discount type">` +
+      `<option value="pct"${type === 'pct' ? ' selected' : ''}>% off</option>` +
+      `<option value="amt"${type === 'amt' ? ' selected' : ''}>off</option></select>` +
+      `<button class="dc-del" aria-label="Remove discount">×</button>`;
+    row.querySelectorAll('input,select').forEach((e) => {
+      e.addEventListener('input', calc); e.addEventListener('change', calc);
+    });
+    row.querySelector('.dc-del')!.addEventListener('click', () => {
+      row.remove();
+      if (discEl.children.length === 0) addDiscount();
+      calc();
+    });
+    discEl.appendChild(row);
+  }
+
+  function calc() {
+    const out = $('dc-out');
+
+    if (mode === 'reverse') {
+      const paid = Number(($('dc-paid') as HTMLInputElement).value);
+      const d = Number(($('dc-rpct') as HTMLInputElement).value);
+      if (!Number.isFinite(paid) || paid < 0) { out.innerHTML = `<div class="dc-steps"><p class="dc-err">Enter the price you paid.</p></div>`; return; }
+      if (!Number.isFinite(d) || d < 0 || d >= 100) {
+        out.innerHTML = `<div class="dc-steps"><p class="dc-err">The discount must be between 0 and 99.99%. A 100% discount would make the original price impossible to work out.</p></div>`;
+        return;
+      }
+      const original = paid / (1 - d / 100);
+      const saved = original - paid;
+      out.innerHTML =
+        `<div class="dc-result">
+          <p class="dc-headline">The original price was<span class="dc-big">${money(original)}</span></p>
+          <p class="dc-save">You paid <b>${money(paid)}</b>, saving <b>${money(saved)}</b> at ${pct(d)} off.</p>
+        </div>
+        <div class="dc-steps"><p class="dc-steps-title">Working</p>
+          <div class="dc-step"><span class="dc-step-label">You paid ${pct(100 - d)} of the original</span><span class="dc-step-val">${money(paid)}</span></div>
+          <div class="dc-step"><span class="dc-step-label">So divide by ${Number((1 - d / 100).toFixed(4))}</span><span class="dc-step-val">${money(paid)} ÷ ${Number((1 - d / 100).toFixed(4))}</span></div>
+          <div class="dc-step dc-step--total"><span class="dc-step-label">Original price</span><span class="dc-step-val">${money(original)}</span></div>
+        </div>`;
+      return;
+    }
+
+    const price = Number(($('dc-price') as HTMLInputElement).value);
+    if (!Number.isFinite(price) || price < 0) {
+      out.innerHTML = `<div class="dc-steps"><p class="dc-err">Enter an original price.</p></div>`;
+      return;
+    }
+
+    const rows = [...discEl.querySelectorAll('.dc-disc-row')].map((r) => ({
+      v: Number((r.querySelector('.dc-dv') as HTMLInputElement).value),
+      t: (r.querySelector('.dc-dt') as HTMLSelectElement).value,
+    })).filter((r) => Number.isFinite(r.v) && r.v > 0);
+
+    const steps: string[] = [
+      `<div class="dc-step"><span class="dc-step-label">Original price</span><span class="dc-step-val">${money(price)}</span></div>`,
+    ];
+
+    // Each discount applies to what is left after the previous one
+    let running = price;
+    for (const r of rows) {
+      const before = running;
+      if (r.t === 'pct') {
+        const capped = Math.min(r.v, 100);
+        running = before * (1 - capped / 100);
+        steps.push(`<div class="dc-step"><span class="dc-step-label">Less ${pct(capped)} of ${money(before)}</span><span class="dc-step-val">− ${money(before - running)}</span></div>`);
+      } else {
+        running = Math.max(0, before - r.v);
+        steps.push(`<div class="dc-step"><span class="dc-step-label">Less ${money(r.v)} off</span><span class="dc-step-val">− ${money(before - running)}</span></div>`);
+      }
+    }
+
+    const afterDiscount = running;
+    const taxPct = Number(($('dc-tax') as HTMLInputElement).value) || 0;
+    let final = afterDiscount;
+    if (taxPct > 0) {
+      const tax = afterDiscount * (taxPct / 100);
+      final = afterDiscount + tax;
+      steps.push(`<div class="dc-step"><span class="dc-step-label">Subtotal before tax</span><span class="dc-step-val">${money(afterDiscount)}</span></div>`);
+      steps.push(`<div class="dc-step"><span class="dc-step-label">Plus ${pct(taxPct)} tax</span><span class="dc-step-val">+ ${money(tax)}</span></div>`);
+    }
+    steps.push(`<div class="dc-step dc-step--total"><span class="dc-step-label">You pay</span><span class="dc-step-val">${money(final)}</span></div>`);
+
+    const saved = price - afterDiscount;
+    const effective = price > 0 ? (saved / price) * 100 : 0;
+    const summed = rows.filter((r) => r.t === 'pct').reduce((s, r) => s + r.v, 0);
+    const stacked = rows.filter((r) => r.t === 'pct').length > 1;
+
+    out.innerHTML =
+      `<div class="dc-result">
+        <p class="dc-headline">You pay<span class="dc-big">${money(final)}</span></p>
+        <p class="dc-save">You save <b>${money(saved)}</b> — a true discount of <b>${pct(effective)}</b>${
+          taxPct > 0 ? `, before ${pct(taxPct)} tax is added` : ''}.</p>
+        ${stacked ? `<p class="dc-hint" style="margin-top:.75rem">Those discounts add up to ${pct(summed)} on paper, but because each applies to the reduced price the real saving is ${pct(effective)}.</p>` : ''}
+      </div>
+      <div class="dc-steps"><p class="dc-steps-title">Working</p>${steps.join('')}</div>`;
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.dc-mode-btn').forEach((b) =>
+    b.addEventListener('click', () => {
+      mode = b.dataset.mode as typeof mode;
+      document.querySelectorAll<HTMLButtonElement>('.dc-mode-btn').forEach((x) => {
+        const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-pressed', String(on));
+      });
+      $('dc-pane-forward').classList.toggle('hidden', mode !== 'forward');
+      $('dc-pane-reverse').classList.toggle('hidden', mode !== 'reverse');
+      calc();
+    }));
+
+  $('dc-add').addEventListener('click', () => { addDiscount('20'); calc(); });
+  ['dc-price', 'dc-tax', 'dc-paid', 'dc-rpct'].forEach((id) =>
+    $(id).addEventListener('input', calc));
+
+  addDiscount('30');
+  calc();
+</script>
