@@ -1,0 +1,470 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'diff-checker')!;
+
+const faqs = [
+  {
+    q: 'Is my text uploaded anywhere?',
+    a: 'No. The comparison runs entirely in JavaScript inside your browser tab — nothing is sent, logged, or stored. That makes it safe for configuration files, contracts, logs, and anything else you would not paste into a server-side tool.',
+  },
+  {
+    q: 'How does the comparison work?',
+    a: 'It computes a longest common subsequence over the lines of both texts, which is the same core idea behind git diff and the Unix diff command. Identical leading and trailing lines are trimmed first, so even long documents with a small change compare almost instantly.',
+  },
+  {
+    q: 'What is the difference between the two views?',
+    a: 'Side-by-side places the original on the left and the changed version on the right, which is easiest for reading prose and spotting moved content. Unified shows a single column with - and + markers, matching what git and code review tools display, which is better on narrow screens and for copying into a ticket.',
+  },
+  {
+    q: 'Why are some lines highlighted word by word?',
+    a: 'When a removed line and an added line are clearly a modified pair, the tool runs a second comparison at word level and highlights only the words that actually changed. This makes a one-word edit in a long paragraph obvious instead of marking the whole line as different.',
+  },
+  {
+    q: 'What do the ignore options do?',
+    a: 'Ignoring whitespace collapses runs of spaces and tabs and trims line ends, so reindentation does not show as a change. Ignoring case makes the comparison case-insensitive. Ignoring blank lines skips empty lines entirely. All three affect only the matching — the text shown is always your original.',
+  },
+  {
+    q: 'Can it compare code, JSON, or CSV?',
+    a: 'Yes — it is line-based, so it works on any plain text. For JSON specifically, format both documents and sort their keys first using the JSON Formatter on this site; that removes ordering and whitespace noise and leaves only the real differences.',
+  },
+  {
+    q: 'Is there a size limit?',
+    a: 'There is no hard limit, but comparison cost grows with the product of the two line counts after common prefixes and suffixes are trimmed. Documents of a few thousand lines are effectively instant; very large files with changes scattered throughout may take a moment, and the tool will tell you if it has to stop.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="Diff Checker — Compare Two Texts Online"
+  seoDescription="Free online diff tool. Compare two blocks of text side by side or unified, with word-level highlighting and whitespace options. Runs in your browser."
+  alsoKnownAs={['Text compare', 'Compare two files', 'Online diff tool', 'Text difference checker']}
+>
+  <div class="calc-cards" role="region" aria-label="Diff checker">
+
+    <div class="calc-card">
+      <div class="df-panes">
+        <div class="df-pane">
+          <label class="df-label" for="df-a">Original</label>
+          <textarea id="df-a" class="input df-textarea" rows="10" spellcheck="false"
+            placeholder="Paste the original text here…" aria-label="Original text"></textarea>
+        </div>
+        <div class="df-pane">
+          <label class="df-label" for="df-b">Changed</label>
+          <textarea id="df-b" class="input df-textarea" rows="10" spellcheck="false"
+            placeholder="Paste the changed text here…" aria-label="Changed text"></textarea>
+        </div>
+      </div>
+
+      <div class="df-options">
+        <label class="df-opt"><input type="checkbox" id="df-ws" /><span>Ignore whitespace</span></label>
+        <label class="df-opt"><input type="checkbox" id="df-case" /><span>Ignore case</span></label>
+        <label class="df-opt"><input type="checkbox" id="df-blank" /><span>Ignore blank lines</span></label>
+      </div>
+
+      <div class="calc-card-actions df-actions">
+        <button class="btn btn-primary" id="df-compare">Compare</button>
+        <button class="btn btn-secondary" id="df-swap">Swap sides</button>
+        <button class="btn btn-secondary" id="df-sample">Sample</button>
+        <button class="btn btn-secondary" id="df-clear">Clear</button>
+      </div>
+    </div>
+
+    <div id="df-summary" aria-live="polite"></div>
+
+    <div class="calc-card df-result hidden" id="df-result">
+      <div class="df-result-head">
+        <p class="calc-card-title" style="margin:0">Differences</p>
+        <div class="df-view" role="group" aria-label="View mode">
+          <button class="df-view-btn active" id="df-view-split" aria-pressed="true">Side by side</button>
+          <button class="df-view-btn" id="df-view-unified" aria-pressed="false">Unified</button>
+        </div>
+      </div>
+      <div class="df-out" id="df-out"></div>
+    </div>
+
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="df-guide">
+    <h2 id="df-guide">How to Read a Diff</h2>
+    <p>A diff answers one question: what would you have to do to turn the first text into the second? Every line falls into one of three buckets — kept, removed, or added. A modification is simply a removal paired with an addition on the same spot, which is why editing one word shows up as one red line and one green line.</p>
+
+    <h3>Side by Side vs Unified</h3>
+    <table>
+      <thead><tr><th></th><th>Side by side</th><th>Unified</th></tr></thead>
+      <tbody>
+        <tr><td>Layout</td><td>Two columns, aligned</td><td>One column with markers</td></tr>
+        <tr><td>Best for</td><td>Prose, spotting moves</td><td>Code review, narrow screens</td></tr>
+        <tr><td>Markers</td><td>Colour only</td><td><code>-</code> removed, <code>+</code> added</td></tr>
+        <tr><td>Matches</td><td>GitHub's split view</td><td><code>git diff</code> output</td></tr>
+      </tbody>
+    </table>
+
+    <h3>The Algorithm Behind It</h3>
+    <p>The tool finds the <strong>longest common subsequence</strong> of the two line lists — the largest set of lines that appear in both, in the same order. Anything outside that set must have been added or removed. This is the same principle used by <code>diff</code>, <code>git</code>, and every code review tool, and it is why a diff can recognise that you inserted a paragraph in the middle rather than reporting that everything after it changed.</p>
+    <p>Before running the comparison the tool strips the identical lines at the start and end of both texts. In practice most edits touch a small region, so this makes even large documents compare almost instantly.</p>
+
+    <h3>Getting Cleaner Results</h3>
+    <ul>
+      <li><strong>Normalise formatting first.</strong> If one file uses tabs and the other spaces, every line looks changed. Turn on "ignore whitespace" or reformat both.</li>
+      <li><strong>Sort JSON keys.</strong> Key order is meaningless in JSON but produces enormous diffs. Format and sort both documents before comparing.</li>
+      <li><strong>Compare like with like.</strong> Minified and pretty-printed versions of the same file will differ on every line.</li>
+      <li><strong>Watch line endings.</strong> Windows CRLF and Unix LF can make two identical-looking files differ everywhere; this tool normalises them for you.</li>
+    </ul>
+
+    <h3>Common Uses</h3>
+    <ul>
+      <li>Checking what changed between two versions of a configuration file before deploying.</li>
+      <li>Comparing two API responses to find which field moved or disappeared.</li>
+      <li>Reviewing edits to a contract, policy, or piece of writing.</li>
+      <li>Spotting an accidental change in a log or data export.</li>
+    </ul>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/developer/json-formatter/">JSON Formatter</a> — format and sort keys before diffing JSON.</li>
+      <li><a href="/text/word-counter/">Word &amp; Character Counter</a> — measure the texts you are comparing.</li>
+      <li><a href="/developer/hash-generator/">Hash Generator</a> — confirm two files are byte-identical.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<!-- is:global — diff rows are generated at runtime with innerHTML, so Astro's
+     scoped data-astro-cid attribute never reaches them. All selectors are `df-` prefixed. -->
+<style is:global>
+  .df-panes { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+  @media (min-width: 720px) { .df-panes { grid-template-columns: repeat(2, 1fr); } }
+  .df-label { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--color-text); margin-bottom: .4375rem; }
+  .df-textarea {
+    width: 100%; font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-sm); line-height: 1.6; resize: vertical;
+    white-space: pre; overflow-wrap: normal; overflow-x: auto; tab-size: 4;
+  }
+
+  .df-options { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-top: 1rem; }
+  .df-opt { display: flex; align-items: center; gap: .5rem; font-size: var(--text-sm); color: var(--color-text); cursor: pointer; }
+  .df-opt input { width: 1rem; height: 1rem; accent-color: var(--color-primary); cursor: pointer; }
+  .df-actions { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--color-border); }
+
+  .df-msg {
+    border-radius: var(--radius-lg); padding: .875rem 1.125rem; font-size: var(--text-sm);
+    border: 1.5px solid; margin-bottom: .875rem;
+  }
+  .df-msg--ok  { background:#D1FAE5; border-color:#6EE7B7; color:#065F46; }
+  .df-msg--err { background:#FEE2E2; border-color:#FCA5A5; color:#991B1B; }
+  [data-theme="dark"] .df-msg--ok  { background:#022C22; border-color:#065F46; color:#6EE7B7; }
+  [data-theme="dark"] .df-msg--err { background:#450A0A; border-color:#7F1D1D; color:#FCA5A5; }
+  .df-msg strong { display:block; margin-bottom:.25rem; }
+
+  .df-stats { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .875rem; }
+  .df-stat {
+    background: var(--color-bg-secondary); border: 1px solid var(--color-border);
+    border-radius: var(--radius-md); padding: .375rem .625rem;
+    font-size: var(--text-xs); color: var(--color-text-muted);
+  }
+  .df-stat b { color: var(--color-text); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .df-stat--add b { color: #047857; } .df-stat--del b { color: #B91C1C; }
+  [data-theme="dark"] .df-stat--add b { color: #6EE7B7; }
+  [data-theme="dark"] .df-stat--del b { color: #FCA5A5; }
+
+  .df-result-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;
+  }
+  .df-view { display: inline-flex; background: var(--color-bg-secondary); padding: .25rem; border-radius: var(--radius-lg); gap: .25rem; }
+  .df-view-btn {
+    padding: .375rem .875rem; border: none; background: transparent; color: var(--color-text-muted);
+    font-size: var(--text-sm); font-weight: 600; border-radius: calc(var(--radius-lg) - 2px); cursor: pointer;
+  }
+  .df-view-btn.active { background: var(--color-bg-card); color: var(--color-primary); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+  .df-out {
+    border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+    overflow-x: auto; max-height: 40rem; overflow-y: auto;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-xs); line-height: 1.7; background: var(--color-bg-secondary);
+  }
+  .df-table { width: 100%; border-collapse: collapse; }
+  .df-table td { padding: 0 .5rem; vertical-align: top; white-space: pre-wrap; word-break: break-word; }
+  .df-num {
+    width: 1%; min-width: 2.5rem; white-space: nowrap; text-align: right; user-select: none;
+    color: var(--color-text-muted); background: var(--color-bg-card);
+    border-right: 1px solid var(--color-border); font-variant-numeric: tabular-nums;
+  }
+  .df-sign { width: 1%; white-space: nowrap; user-select: none; font-weight: 700; padding: 0 .375rem; }
+
+  .df-add { background: rgba(5,150,105,.14); }
+  .df-del { background: rgba(220,38,38,.14); }
+  .df-add .df-sign { color: #047857; } .df-del .df-sign { color: #B91C1C; }
+  [data-theme="dark"] .df-add { background: rgba(5,150,105,.22); }
+  [data-theme="dark"] .df-del { background: rgba(220,38,38,.22); }
+  [data-theme="dark"] .df-add .df-sign { color: #6EE7B7; }
+  [data-theme="dark"] .df-del .df-sign { color: #FCA5A5; }
+  .df-empty { background: var(--color-bg-card); }
+
+  .df-table mark {
+    background: rgba(5,150,105,.38); color: inherit; border-radius: 2px; padding: 0 1px;
+  }
+  .df-del mark { background: rgba(220,38,38,.38); }
+
+  .df-skip {
+    background: var(--color-bg-card); color: var(--color-text-muted);
+    text-align: center; font-style: italic; font-size: var(--text-xs);
+  }
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: string) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+  const MAX_CELLS = 16_000_000; // guard on the LCS table after trimming
+
+  type Op = { t: 'eq' | 'add' | 'del'; a?: string; b?: string; ai?: number; bi?: number };
+
+  /** Apply the ignore options to produce the string actually used for matching. */
+  function normalise(line: string): string {
+    let s = line;
+    if (($('df-ws') as HTMLInputElement).checked) s = s.replace(/\s+/g, ' ').trim();
+    if (($('df-case') as HTMLInputElement).checked) s = s.toLowerCase();
+    return s;
+  }
+
+  /** Line-level LCS diff with common prefix/suffix trimming. */
+  function diffLines(a: string[], b: string[]): Op[] | null {
+    const ka = a.map(normalise), kb = b.map(normalise);
+
+    let start = 0;
+    while (start < a.length && start < b.length && ka[start] === kb[start]) start++;
+    let endA = a.length, endB = b.length;
+    while (endA > start && endB > start && ka[endA - 1] === kb[endB - 1]) { endA--; endB--; }
+
+    const midA = ka.slice(start, endA), midB = kb.slice(start, endB);
+    const m = midA.length, n = midB.length;
+    if ((m + 1) * (n + 1) > MAX_CELLS) return null;
+
+    const ops: Op[] = [];
+    for (let i = 0; i < start; i++) ops.push({ t: 'eq', a: a[i], b: b[i], ai: i, bi: i });
+
+    // dp[i][j] = LCS length of midA[i..] and midB[j..]
+    const W = n + 1;
+    const dp = new Int32Array((m + 1) * W);
+    for (let i = m - 1; i >= 0; i--) {
+      for (let j = n - 1; j >= 0; j--) {
+        dp[i * W + j] = midA[i] === midB[j]
+          ? dp[(i + 1) * W + (j + 1)] + 1
+          : Math.max(dp[(i + 1) * W + j], dp[i * W + (j + 1)]);
+      }
+    }
+
+    let i = 0, j = 0;
+    while (i < m && j < n) {
+      if (midA[i] === midB[j]) {
+        ops.push({ t: 'eq', a: a[start + i], b: b[start + j], ai: start + i, bi: start + j });
+        i++; j++;
+      } else if (dp[(i + 1) * W + j] >= dp[i * W + (j + 1)]) {
+        ops.push({ t: 'del', a: a[start + i], ai: start + i }); i++;
+      } else {
+        ops.push({ t: 'add', b: b[start + j], bi: start + j }); j++;
+      }
+    }
+    while (i < m) { ops.push({ t: 'del', a: a[start + i], ai: start + i }); i++; }
+    while (j < n) { ops.push({ t: 'add', b: b[start + j], bi: start + j }); j++; }
+
+    for (let k = 0; k < a.length - endA; k++) {
+      ops.push({ t: 'eq', a: a[endA + k], b: b[endB + k], ai: endA + k, bi: endB + k });
+    }
+    return ops;
+  }
+
+  /** Word-level LCS so a one-word edit is not shown as a whole changed line. */
+  function wordDiff(a: string, b: string): [string, string] {
+    const wa = a.split(/(\s+)/), wb = b.split(/(\s+)/);
+    const m = wa.length, n = wb.length;
+    if (m * n > 250_000) return [esc(a), esc(b)];
+
+    const W = n + 1;
+    const dp = new Int32Array((m + 1) * W);
+    for (let i = m - 1; i >= 0; i--) {
+      for (let j = n - 1; j >= 0; j--) {
+        dp[i * W + j] = wa[i] === wb[j]
+          ? dp[(i + 1) * W + (j + 1)] + 1
+          : Math.max(dp[(i + 1) * W + j], dp[i * W + (j + 1)]);
+      }
+    }
+
+    let outA = '', outB = '', i = 0, j = 0;
+    const openA = () => '<mark>', openB = () => '<mark>';
+    while (i < m && j < n) {
+      if (wa[i] === wb[j]) { outA += esc(wa[i]); outB += esc(wb[j]); i++; j++; }
+      else if (dp[(i + 1) * W + j] >= dp[i * W + (j + 1)]) { outA += openA() + esc(wa[i]) + '</mark>'; i++; }
+      else { outB += openB() + esc(wb[j]) + '</mark>'; j++; }
+    }
+    while (i < m) { outA += openA() + esc(wa[i]) + '</mark>'; i++; }
+    while (j < n) { outB += openB() + esc(wb[j]) + '</mark>'; j++; }
+    return [outA, outB];
+  }
+
+  /** Group consecutive del/add runs so they can be paired for word diffing. */
+  function pairRuns(ops: Op[]): Op[][] {
+    const groups: Op[][] = [];
+    let cur: Op[] = [];
+    let curType: string | null = null;
+    for (const op of ops) {
+      const t = op.t === 'eq' ? 'eq' : 'chg';
+      if (t !== curType) { if (cur.length) groups.push(cur); cur = []; curType = t; }
+      cur.push(op);
+    }
+    if (cur.length) groups.push(cur);
+    return groups;
+  }
+
+  let lastOps: Op[] | null = null;
+  let view: 'split' | 'unified' = 'split';
+
+  function render() {
+    if (!lastOps) return;
+    const groups = pairRuns(lastOps);
+    const rows: string[] = [];
+
+    for (const g of groups) {
+      if (g[0].t === 'eq') {
+        for (const op of g) {
+          rows.push(view === 'split'
+            ? `<tr><td class="df-num">${op.ai! + 1}</td><td>${esc(op.a!)}</td><td class="df-num">${op.bi! + 1}</td><td>${esc(op.b!)}</td></tr>`
+            : `<tr><td class="df-num">${op.ai! + 1}</td><td class="df-sign"> </td><td>${esc(op.a!)}</td></tr>`);
+        }
+        continue;
+      }
+
+      const dels = g.filter((o) => o.t === 'del');
+      const adds = g.filter((o) => o.t === 'add');
+      const max = Math.max(dels.length, adds.length);
+
+      for (let k = 0; k < max; k++) {
+        const d = dels[k], ad = adds[k];
+        // Pair them up positionally so a modified line gets word-level marks
+        let dHtml = d ? esc(d.a!) : '';
+        let aHtml = ad ? esc(ad.b!) : '';
+        if (d && ad) [dHtml, aHtml] = wordDiff(d.a!, ad.b!);
+
+        if (view === 'split') {
+          rows.push('<tr>' +
+            (d ? `<td class="df-num">${d.ai! + 1}</td><td class="df-del">${dHtml}</td>`
+               : '<td class="df-num df-empty"></td><td class="df-empty"></td>') +
+            (ad ? `<td class="df-num">${ad.bi! + 1}</td><td class="df-add">${aHtml}</td>`
+                : '<td class="df-num df-empty"></td><td class="df-empty"></td>') +
+            '</tr>');
+        } else {
+          if (d) rows.push(`<tr class="df-del"><td class="df-num">${d.ai! + 1}</td><td class="df-sign">-</td><td>${dHtml}</td></tr>`);
+          if (ad) rows.push(`<tr class="df-add"><td class="df-num">${ad.bi! + 1}</td><td class="df-sign">+</td><td>${aHtml}</td></tr>`);
+        }
+      }
+    }
+
+    $('df-out').innerHTML = `<table class="df-table">${rows.join('')}</table>`;
+  }
+
+  function compare() {
+    const splitLines = (s: string) => s.replace(/\r\n?/g, '\n').split('\n');
+    let a = splitLines(($('df-a') as HTMLTextAreaElement).value);
+    let b = splitLines(($('df-b') as HTMLTextAreaElement).value);
+
+    if (($('df-blank') as HTMLInputElement).checked) {
+      a = a.filter((l) => l.trim() !== '');
+      b = b.filter((l) => l.trim() !== '');
+    }
+
+    const sum = $('df-summary');
+    if (a.join('\n').trim() === '' && b.join('\n').trim() === '') {
+      sum.innerHTML = '<div class="df-msg df-msg--err"><strong>Nothing to compare</strong>Paste text into both boxes, or load the sample.</div>';
+      $('df-result').classList.add('hidden');
+      return;
+    }
+
+    const ops = diffLines(a, b);
+    if (!ops) {
+      sum.innerHTML = '<div class="df-msg df-msg--err"><strong>Too large to compare</strong>These documents differ too extensively for an in-browser comparison. Try comparing smaller sections, or use a command-line diff.</div>';
+      $('df-result').classList.add('hidden');
+      return;
+    }
+
+    lastOps = ops;
+    const added = ops.filter((o) => o.t === 'add').length;
+    const removed = ops.filter((o) => o.t === 'del').length;
+    const same = ops.filter((o) => o.t === 'eq').length;
+
+    if (added === 0 && removed === 0) {
+      sum.innerHTML = `<div class="df-msg df-msg--ok"><strong>The two texts are identical</strong>${same} line${same === 1 ? '' : 's'} compared, no differences found.</div>`;
+    } else {
+      sum.innerHTML = '<div class="df-stats">' + [
+        `<span class="df-stat df-stat--add">Added <b>+${added}</b></span>`,
+        `<span class="df-stat df-stat--del">Removed <b>-${removed}</b></span>`,
+        `<span class="df-stat">Unchanged <b>${same}</b></span>`,
+        `<span class="df-stat">Original <b>${a.length}</b> lines</span>`,
+        `<span class="df-stat">Changed <b>${b.length}</b> lines</span>`,
+      ].join('') + '</div>';
+    }
+
+    $('df-result').classList.remove('hidden');
+    render();
+  }
+
+  function setView(v: 'split' | 'unified') {
+    view = v;
+    $('df-view-split').classList.toggle('active', v === 'split');
+    $('df-view-split').setAttribute('aria-pressed', String(v === 'split'));
+    $('df-view-unified').classList.toggle('active', v === 'unified');
+    $('df-view-unified').setAttribute('aria-pressed', String(v === 'unified'));
+    render();
+  }
+
+  $('df-compare').addEventListener('click', compare);
+  $('df-view-split').addEventListener('click', () => setView('split'));
+  $('df-view-unified').addEventListener('click', () => setView('unified'));
+  ['df-ws', 'df-case', 'df-blank'].forEach((id) =>
+    $(id).addEventListener('change', () => { if (!$('df-result').classList.contains('hidden')) compare(); }));
+
+  $('df-swap').addEventListener('click', () => {
+    const A = $('df-a') as HTMLTextAreaElement, B = $('df-b') as HTMLTextAreaElement;
+    [A.value, B.value] = [B.value, A.value];
+    if (!$('df-result').classList.contains('hidden')) compare();
+  });
+
+  $('df-clear').addEventListener('click', () => {
+    ($('df-a') as HTMLTextAreaElement).value = '';
+    ($('df-b') as HTMLTextAreaElement).value = '';
+    $('df-summary').innerHTML = '';
+    $('df-result').classList.add('hidden');
+  });
+
+  const SAMPLE_A = `server:
+  host: localhost
+  port: 8080
+  timeout: 30
+features:
+  darkMode: true
+  betaBanner: false
+logging:
+  level: info`;
+
+  const SAMPLE_B = `server:
+  host: 0.0.0.0
+  port: 8080
+  timeout: 60
+  retries: 3
+features:
+  darkMode: true
+  betaBanner: true
+logging:
+  level: debug`;
+
+  $('df-sample').addEventListener('click', () => {
+    ($('df-a') as HTMLTextAreaElement).value = SAMPLE_A;
+    ($('df-b') as HTMLTextAreaElement).value = SAMPLE_B;
+    compare();
+  });
+</script>

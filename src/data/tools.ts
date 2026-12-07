@@ -326,6 +326,36 @@ export const tools: Tool[] = [
     featured: false,
     isReady: true,
   },
+  {
+    slug: 'unix-timestamp-converter',
+    name: 'Unix Timestamp Converter',
+    shortDescription: 'Convert Unix epoch time to a date and back.',
+    description:
+      'Convert Unix timestamps to human-readable dates and back again. Handles seconds, milliseconds, and microseconds, shows the result in UTC, your local time zone, and ISO 8601, and includes a live ticking clock of the current epoch time.',
+    category: 'date-time',
+    tags: [
+      'unix timestamp converter', 'epoch converter', 'timestamp to date', 'date to timestamp',
+      'epoch time', 'unix time', 'epoch to human readable', 'milliseconds to date', 'ISO 8601 converter',
+    ],
+    featured: true,
+    isNew: true,
+    isReady: true,
+  },
+  {
+    slug: 'timezone-converter',
+    name: 'Time Zone Converter',
+    shortDescription: 'Compare a time across multiple time zones.',
+    description:
+      'Convert a time between any number of time zones at once and find a meeting slot that works for everybody. Shows a 24-hour working-hours grid across every selected city, with automatic daylight saving handling and a shareable link.',
+    category: 'date-time',
+    tags: [
+      'time zone converter', 'timezone converter', 'world clock', 'meeting planner',
+      'time difference calculator', 'UTC converter', 'what time is it in', 'time zone meeting planner',
+    ],
+    featured: true,
+    isNew: true,
+    isReady: true,
+  },
   // Text
   {
     slug: 'word-counter',
@@ -371,6 +401,21 @@ export const tools: Tool[] = [
     isNew: true,
     isReady: true,
   },
+  {
+    slug: 'qr-code-generator',
+    name: 'QR Code Generator',
+    shortDescription: 'Create a QR code for any link or text.',
+    description:
+      'Generate a QR code for a URL, plain text, Wi-Fi network, email, phone number, or SMS. Choose the error-correction level and colours, then download it as a crisp SVG or a high-resolution PNG. Generated entirely in your browser — nothing is sent anywhere.',
+    category: 'office-design',
+    tags: [
+      'QR code generator', 'create QR code', 'free QR code', 'QR code maker', 'URL to QR code',
+      'WiFi QR code', 'QR code SVG', 'QR code PNG download', 'vCard QR code',
+    ],
+    featured: true,
+    isNew: true,
+    isReady: true,
+  },
   // Converters
   {
     slug: 'length-converter',
@@ -393,6 +438,67 @@ export const tools: Tool[] = [
     isReady: false,
   },
   // Developer
+  {
+    slug: 'jwt-decoder',
+    name: 'JWT Decoder',
+    shortDescription: 'Decode and inspect a JSON Web Token.',
+    description:
+      'Paste a JSON Web Token to decode its header and payload, read every registered claim in plain English, and see at a glance whether it has expired. Highlights insecure algorithms. Decoded locally in your browser — your token is never transmitted.',
+    category: 'developer',
+    tags: [
+      'JWT decoder', 'decode JWT', 'JSON web token decoder', 'JWT parser', 'JWT viewer',
+      'JWT debugger', 'read JWT token', 'JWT expiry check', 'bearer token decoder',
+    ],
+    featured: true,
+    isNew: true,
+    isReady: true,
+  },
+  {
+    slug: 'password-generator',
+    name: 'Password Generator',
+    shortDescription: 'Create strong, random passwords instantly.',
+    description:
+      'Generate cryptographically secure random passwords or memorable passphrases. Choose length and character sets, exclude ambiguous characters, and see a real entropy-based strength estimate with an honest crack-time figure. Generated in your browser using the Web Crypto API.',
+    category: 'developer',
+    tags: [
+      'password generator', 'random password generator', 'strong password generator',
+      'secure password', 'passphrase generator', 'create password', 'password strength',
+      'memorable password generator',
+    ],
+    featured: true,
+    isNew: true,
+    isReady: true,
+  },
+  {
+    slug: 'hash-generator',
+    name: 'Hash Generator',
+    shortDescription: 'MD5, SHA-1, SHA-256 and SHA-512 hashes.',
+    description:
+      'Generate MD5, SHA-1, SHA-256, SHA-384, and SHA-512 hashes from text or a file, and verify a download against a published checksum. Files are read locally and never uploaded, so even large archives can be checked safely.',
+    category: 'developer',
+    tags: [
+      'hash generator', 'MD5 generator', 'SHA256 generator', 'SHA-1 hash', 'SHA512 hash',
+      'checksum calculator', 'file checksum', 'verify checksum', 'online hash calculator',
+    ],
+    featured: false,
+    isNew: true,
+    isReady: true,
+  },
+  {
+    slug: 'diff-checker',
+    name: 'Diff Checker',
+    shortDescription: 'Compare two texts and highlight the changes.',
+    description:
+      'Paste two blocks of text to see exactly what changed, line by line, with additions and deletions highlighted. Supports side-by-side and unified views, ignoring whitespace or case, and reports a summary of added, removed, and unchanged lines.',
+    category: 'developer',
+    tags: [
+      'diff checker', 'text compare', 'compare two texts', 'diff tool', 'text difference',
+      'file comparison', 'online diff', 'compare text online', 'side by side diff',
+    ],
+    featured: false,
+    isNew: true,
+    isReady: true,
+  },
   {
     slug: 'ssl-certificate-decoder',
     name: 'SSL Certificate Decoder',

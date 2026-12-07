@@ -1,0 +1,355 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'unix-timestamp-converter')!;
+
+const faqs = [
+  {
+    q: 'What is a Unix timestamp?',
+    a: 'It is the number of seconds that have elapsed since 00:00:00 UTC on 1 January 1970, known as the Unix epoch. Because it is a single integer with no time zone attached, it is unambiguous everywhere on Earth — which is why almost every database, log file, and API uses it internally.',
+  },
+  {
+    q: 'Seconds or milliseconds — how do I tell?',
+    a: 'By length. A current timestamp in seconds has 10 digits, milliseconds has 13, microseconds 16, and nanoseconds 19. This tool detects the unit automatically from the number you paste and tells you which it assumed, but you can override it if the value is from a different era.',
+  },
+  {
+    q: 'Why does JavaScript use milliseconds when everything else uses seconds?',
+    a: 'Date.now() and new Date().getTime() both return milliseconds, while Unix tooling, most databases, and languages like Python and PHP use seconds. Mixing them up is one of the most common date bugs there is — a seconds value read as milliseconds lands in January 1970, and the reverse lands tens of thousands of years in the future.',
+  },
+  {
+    q: 'What is the year 2038 problem?',
+    a: 'Systems that store the timestamp in a signed 32-bit integer overflow at 03:14:07 UTC on 19 January 2038, wrapping round to 1901. Modern 64-bit systems are unaffected and will keep counting for roughly 292 billion years, but legacy embedded devices and old database columns can still be caught out.',
+  },
+  {
+    q: 'Do Unix timestamps account for leap seconds?',
+    a: 'No. Unix time deliberately pretends every day is exactly 86,400 seconds long, so it stays a simple arithmetic function of the calendar date. When a leap second occurs the same timestamp value is effectively used twice. This keeps conversion simple at the cost of being very slightly out of step with astronomical time.',
+  },
+  {
+    q: 'Can a timestamp be negative?',
+    a: 'Yes. Negative values represent moments before 1 January 1970 — for example, -86400 is 31 December 1969. This tool handles negative timestamps correctly, which is useful when working with historical dates or debugging an uninitialised value.',
+  },
+  {
+    q: 'What is ISO 8601 and why is it preferred for APIs?',
+    a: 'ISO 8601 writes dates as 2026-12-07T14:30:00Z — unambiguous, sortable as plain text, and human-readable. It keeps the time zone explicit, unlike a bare timestamp which must be documented as UTC. Most modern APIs use ISO 8601 on the wire and Unix timestamps in storage.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="Unix Timestamp Converter — Epoch Time to Date"
+  seoDescription="Convert Unix timestamps to dates and back. Handles seconds, milliseconds and microseconds, with UTC, local time and ISO 8601 output, plus a live epoch clock."
+  alsoKnownAs={['Epoch converter', 'Timestamp to date', 'Epoch time calculator', 'Unix time converter']}
+>
+  <div class="calc-cards" role="region" aria-label="Unix timestamp converter">
+
+    <div class="calc-card ts-now-card">
+      <p class="calc-card-title">Current Unix time</p>
+      <div class="ts-now-grid">
+        <div class="ts-now">
+          <span class="ts-now-val" id="ts-now-s">—</span>
+          <span class="ts-now-label">seconds</span>
+        </div>
+        <div class="ts-now">
+          <span class="ts-now-val" id="ts-now-ms">—</span>
+          <span class="ts-now-label">milliseconds</span>
+        </div>
+      </div>
+      <p class="ts-now-date" id="ts-now-date">—</p>
+      <div class="calc-card-actions ts-actions">
+        <button class="btn btn-secondary" id="ts-copy-now">Copy seconds</button>
+        <button class="btn btn-secondary" id="ts-use-now">Use in converter</button>
+      </div>
+    </div>
+
+    <div class="calc-card">
+      <p class="calc-card-title">Timestamp → date</p>
+      <div class="ts-input-row">
+        <input
+          type="text"
+          id="ts-input"
+          class="input ts-input"
+          inputmode="numeric"
+          spellcheck="false"
+          placeholder="1765000000"
+          aria-label="Unix timestamp" />
+        <select id="ts-unit" class="input ts-select" aria-label="Timestamp unit">
+          <option value="auto" selected>Auto-detect</option>
+          <option value="s">Seconds</option>
+          <option value="ms">Milliseconds</option>
+          <option value="us">Microseconds</option>
+          <option value="ns">Nanoseconds</option>
+        </select>
+      </div>
+      <p class="ts-detected" id="ts-detected"></p>
+      <div class="ts-rows" id="ts-out"></div>
+    </div>
+
+    <div class="calc-card">
+      <p class="calc-card-title">Date → timestamp</p>
+      <div class="ts-input-row">
+        <input type="datetime-local" id="ts-date" class="input ts-input" step="1" aria-label="Date and time" />
+        <select id="ts-zone" class="input ts-select" aria-label="Interpret as">
+          <option value="local" selected>Local time</option>
+          <option value="utc">UTC</option>
+        </select>
+      </div>
+      <div class="ts-rows" id="ts-out2"></div>
+    </div>
+
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="ts-guide">
+    <h2 id="ts-guide">Working With Unix Time</h2>
+    <p>Unix time counts seconds from a single fixed instant — midnight UTC on 1 January 1970 — with no time zone, no daylight saving, and no locale. That simplicity is the whole point: two systems anywhere in the world can compare timestamps with plain integer arithmetic and never disagree about what moment is meant.</p>
+
+    <h3>Spotting the Unit at a Glance</h3>
+    <table>
+      <thead><tr><th>Digits</th><th>Unit</th><th>Example</th><th>Common sources</th></tr></thead>
+      <tbody>
+        <tr><td>10</td><td>Seconds</td><td><code>1765000000</code></td><td>Unix tools, Python, PHP, Postgres</td></tr>
+        <tr><td>13</td><td>Milliseconds</td><td><code>1765000000000</code></td><td>JavaScript, Java, Kafka</td></tr>
+        <tr><td>16</td><td>Microseconds</td><td><code>1765000000000000</code></td><td>Python <code>time_ns</code>/1000, some DBs</td></tr>
+        <tr><td>19</td><td>Nanoseconds</td><td><code>1765000000000000000</code></td><td>Go, Prometheus, InfluxDB</td></tr>
+      </tbody>
+    </table>
+    <p>If a date comes out as 1970 you almost certainly fed milliseconds into something expecting seconds. If it lands far in the future, you did the reverse.</p>
+
+    <h3>Converting in Common Languages</h3>
+    <ul>
+      <li><strong>JavaScript</strong> — <code>Math.floor(Date.now() / 1000)</code> for seconds; <code>new Date(ts * 1000)</code> to go back.</li>
+      <li><strong>Python</strong> — <code>int(time.time())</code>; <code>datetime.fromtimestamp(ts, tz=timezone.utc)</code>.</li>
+      <li><strong>Shell</strong> — <code>date +%s</code>; <code>date -d @1765000000</code> on GNU, <code>date -r 1765000000</code> on macOS.</li>
+      <li><strong>SQL</strong> — <code>EXTRACT(EPOCH FROM now())</code> in Postgres, <code>UNIX_TIMESTAMP()</code> in MySQL.</li>
+    </ul>
+
+    <h3>Milestones Worth Knowing</h3>
+    <ul>
+      <li><strong>0</strong> — 1 January 1970, the epoch itself.</li>
+      <li><strong>1000000000</strong> — 9 September 2001, widely celebrated among developers.</li>
+      <li><strong>1234567890</strong> — 13 February 2009.</li>
+      <li><strong>2147483647</strong> — 19 January 2038, where signed 32-bit time runs out.</li>
+    </ul>
+
+    <h3>A Note on Storage</h3>
+    <p>Store timestamps as UTC integers or as timezone-aware ISO 8601 strings, and convert to local time only when displaying to a person. Storing local times without an offset is the root cause of most date bugs — the value becomes ambiguous during daylight saving transitions, when the same wall-clock hour occurs twice.</p>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/date-time/timezone-converter/">Time Zone Converter</a> — see one moment across several cities at once.</li>
+      <li><a href="/date-time/days-between-dates/">Days Between Dates</a> — measure an interval in calendar terms.</li>
+      <li><a href="/developer/jwt-decoder/">JWT Decoder</a> — JWT <code>exp</code> and <code>iat</code> claims are Unix timestamps.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<!-- is:global — output rows are generated at runtime with innerHTML, so Astro's
+     scoped data-astro-cid attribute never reaches them. All selectors are `ts-` prefixed. -->
+<style is:global>
+  .ts-now-card { background: var(--color-primary-light); border-color: var(--color-primary-muted); }
+  .ts-now-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+  @media (min-width: 560px) { .ts-now-grid { grid-template-columns: repeat(2, 1fr); } }
+  .ts-now { display: flex; flex-direction: column; gap: .125rem; }
+  .ts-now-val {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 800;
+    color: var(--color-primary); font-variant-numeric: tabular-nums; line-height: 1.1;
+  }
+  .ts-now-label {
+    font-size: var(--text-xs); font-weight: 600; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--color-text-muted);
+  }
+  .ts-now-date { font-size: var(--text-sm); color: var(--color-text); margin-top: .875rem; }
+  .ts-actions { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--color-border); }
+
+  .ts-input-row { display: flex; gap: .625rem; flex-wrap: wrap; }
+  .ts-input {
+    flex: 1; min-width: 12rem;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-lg); font-weight: 600;
+  }
+  .ts-select { width: auto; min-width: 9rem; }
+
+  .ts-detected { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: .5rem; }
+
+  .ts-rows { display: grid; gap: .5rem; margin-top: 1.25rem; }
+  .ts-row { display: grid; grid-template-columns: 1fr; gap: .125rem; font-size: var(--text-sm); }
+  @media (min-width: 560px) { .ts-row { grid-template-columns: 11rem 1fr auto; gap: 1rem; align-items: baseline; } }
+  .ts-key { color: var(--color-text-muted); font-weight: 600; }
+  .ts-val { color: var(--color-text); word-break: break-word; }
+  .ts-val--mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--text-sm); }
+  .ts-copy {
+    background: var(--color-bg-secondary); border: 1px solid var(--color-border);
+    color: var(--color-primary); font-size: var(--text-xs); font-weight: 600;
+    padding: .125rem .4375rem; border-radius: var(--radius-md); cursor: pointer; white-space: nowrap;
+  }
+  .ts-copy:hover { border-color: var(--color-primary); }
+  .ts-err { color: #DC2626; font-size: var(--text-sm); margin-top: 1rem; }
+  [data-theme="dark"] .ts-err { color: #FCA5A5; }
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: string) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+  // ── Live clock ───────────────────────────────────────────────
+  function tick() {
+    const ms = Date.now();
+    $('ts-now-s').textContent = String(Math.floor(ms / 1000));
+    $('ts-now-ms').textContent = String(ms);
+    $('ts-now-date').textContent = new Date(ms).toLocaleString(undefined, {
+      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short',
+    });
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  // ── Helpers ──────────────────────────────────────────────────
+  const pad = (n: number, w = 2) => String(Math.abs(n)).padStart(w, '0');
+
+  function relative(ms: number): string {
+    const diff = ms - Date.now();
+    const abs = Math.abs(diff);
+    const units: [number, string][] = [
+      [31557600000, 'year'], [2629800000, 'month'], [86400000, 'day'],
+      [3600000, 'hour'], [60000, 'minute'], [1000, 'second'],
+    ];
+    for (const [u, name] of units) {
+      if (abs >= u) {
+        const n = Math.floor(abs / u);
+        return diff > 0 ? `in ${n} ${name}${n === 1 ? '' : 's'}` : `${n} ${name}${n === 1 ? '' : 's'} ago`;
+      }
+    }
+    return 'right now';
+  }
+
+  function row(k: string, v: string, copyVal?: string) {
+    return `<div class="ts-row"><span class="ts-key">${esc(k)}</span>` +
+      `<span class="ts-val ts-val--mono">${esc(v)}</span>` +
+      (copyVal !== undefined ? `<button class="ts-copy" data-copy="${esc(copyVal)}">Copy</button>` : '<span></span>') +
+      `</div>`;
+  }
+
+  function wireCopy(container: HTMLElement) {
+    container.querySelectorAll<HTMLButtonElement>('.ts-copy').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(btn.dataset.copy ?? ''); btn.textContent = 'Copied'; }
+        catch { btn.textContent = 'Ctrl+C'; }
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+      });
+    });
+  }
+
+  /** Local ISO 8601 with the real UTC offset, e.g. 2026-12-07T14:30:00+05:30 */
+  function localIso(d: Date): string {
+    const off = -d.getTimezoneOffset();
+    const sign = off >= 0 ? '+' : '-';
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T` +
+      `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` +
+      `${sign}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`;
+  }
+
+  // ── Timestamp → date ─────────────────────────────────────────
+  function convertTimestamp() {
+    const raw = ($('ts-input') as HTMLInputElement).value.trim().replace(/[\s,_]/g, '');
+    const outEl = $('ts-out');
+    const detEl = $('ts-detected');
+
+    if (!raw) { outEl.innerHTML = ''; detEl.textContent = ''; return; }
+    if (!/^-?\d+$/.test(raw)) {
+      outEl.innerHTML = '<p class="ts-err">Enter a whole number — digits only, optionally negative.</p>';
+      detEl.textContent = '';
+      return;
+    }
+
+    const n = Number(raw);
+    if (!Number.isFinite(n)) { outEl.innerHTML = '<p class="ts-err">That number is too large to convert.</p>'; return; }
+
+    const digits = raw.replace('-', '').length;
+    let unit = ($('ts-unit') as HTMLSelectElement).value;
+    if (unit === 'auto') {
+      unit = digits <= 11 ? 's' : digits <= 14 ? 'ms' : digits <= 17 ? 'us' : 'ns';
+      detEl.textContent = `Detected ${digits} digits → interpreting as ${
+        { s: 'seconds', ms: 'milliseconds', us: 'microseconds', ns: 'nanoseconds' }[unit]
+      }. Override with the dropdown if that is wrong.`;
+    } else {
+      detEl.textContent = '';
+    }
+
+    const factor = { s: 1000, ms: 1, us: 1 / 1000, ns: 1 / 1e6 }[unit]!;
+    const ms = n * factor;
+    const d = new Date(ms);
+
+    if (isNaN(d.getTime())) {
+      outEl.innerHTML = '<p class="ts-err">That value is outside the range JavaScript dates can represent (±8.64e15 ms).</p>';
+      return;
+    }
+
+    const secs = Math.floor(ms / 1000);
+    outEl.innerHTML = [
+      row('UTC', d.toUTCString()),
+      row('ISO 8601 (UTC)', d.toISOString(), d.toISOString()),
+      row('Local time', d.toLocaleString(undefined, {
+        weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short',
+      })),
+      row('ISO 8601 (local)', localIso(d), localIso(d)),
+      row('Relative', relative(ms)),
+      row('Seconds', String(secs), String(secs)),
+      row('Milliseconds', String(Math.round(ms)), String(Math.round(ms))),
+      row('Day of week', d.toLocaleDateString(undefined, { weekday: 'long' })),
+    ].join('');
+    wireCopy(outEl);
+  }
+
+  // ── Date → timestamp ─────────────────────────────────────────
+  function convertDate() {
+    const v = ($('ts-date') as HTMLInputElement).value;
+    const outEl = $('ts-out2');
+    if (!v) { outEl.innerHTML = ''; return; }
+
+    const asUtc = ($('ts-zone') as HTMLSelectElement).value === 'utc';
+    // datetime-local has no zone; appending Z forces UTC parsing.
+    const d = new Date(asUtc ? `${v}${v.length === 16 ? ':00' : ''}Z` : v);
+    if (isNaN(d.getTime())) { outEl.innerHTML = '<p class="ts-err">Could not read that date.</p>'; return; }
+
+    const secs = Math.floor(d.getTime() / 1000);
+    outEl.innerHTML = [
+      row('Seconds', String(secs), String(secs)),
+      row('Milliseconds', String(d.getTime()), String(d.getTime())),
+      row('Microseconds', String(d.getTime() * 1000), String(d.getTime() * 1000)),
+      row('ISO 8601 (UTC)', d.toISOString(), d.toISOString()),
+      row('UTC', d.toUTCString()),
+      row('Relative', relative(d.getTime())),
+    ].join('');
+    wireCopy(outEl);
+  }
+
+  // ── Events ───────────────────────────────────────────────────
+  $('ts-input').addEventListener('input', convertTimestamp);
+  $('ts-unit').addEventListener('change', convertTimestamp);
+  $('ts-date').addEventListener('input', convertDate);
+  $('ts-zone').addEventListener('change', convertDate);
+
+  $('ts-copy-now').addEventListener('click', async () => {
+    const btn = $('ts-copy-now');
+    try { await navigator.clipboard.writeText($('ts-now-s').textContent ?? ''); btn.textContent = 'Copied'; }
+    catch { btn.textContent = 'Ctrl+C'; }
+    setTimeout(() => { btn.textContent = 'Copy seconds'; }, 1500);
+  });
+
+  $('ts-use-now').addEventListener('click', () => {
+    ($('ts-input') as HTMLInputElement).value = $('ts-now-s').textContent ?? '';
+    convertTimestamp();
+  });
+
+  // Seed the date field with the current local time, rounded to the second
+  const now = new Date();
+  ($('ts-date') as HTMLInputElement).value =
+    `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  convertDate();
+</script>

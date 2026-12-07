@@ -1,0 +1,401 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'hash-generator')!;
+
+const faqs = [
+  {
+    q: 'Are my files uploaded to check their checksum?',
+    a: 'No. Files are read with the browser\'s FileReader API and hashed in memory on your own machine. Nothing is transmitted, which means you can verify a private archive, an ISO image, or a confidential document without it ever leaving your device — and very large files work fine because there is no upload to wait for.',
+  },
+  {
+    q: 'Can a hash be reversed back into the original data?',
+    a: 'No. Hash functions are one-way by design: they map input of any size onto a fixed-length digest, discarding information in the process. What attackers do instead is guess — hashing billions of candidate inputs until one matches. That is why "decrypt MD5" sites are really just lookup tables of previously cracked values.',
+  },
+  {
+    q: 'Is MD5 still safe to use?',
+    a: 'Not for security. MD5 has been practically broken since 2004 — two different files can be crafted to share a digest in seconds on a laptop. It is still perfectly fine as a non-security checksum for spotting accidental corruption, and plenty of projects still publish MD5 sums, which is why this tool includes it. Never use it for signatures, certificates, or passwords.',
+  },
+  {
+    q: 'Which algorithm should I choose?',
+    a: 'SHA-256 for almost everything — it is fast, universally supported, and has no known weaknesses. Use SHA-512 if you want a larger margin and are hashing on 64-bit hardware, where it is often faster than SHA-256. Use MD5 or SHA-1 only to match a checksum somebody else has already published.',
+  },
+  {
+    q: 'How do I verify a download I just made?',
+    a: 'Find the checksum published on the project\'s official download page, drop your downloaded file into the file tab here, and paste the published value into the comparison box. The tool compares them for you and reports a match or mismatch. A mismatch means the file is corrupt or has been tampered with — do not run it.',
+  },
+  {
+    q: 'Should passwords be stored using these hashes?',
+    a: 'No. SHA-256 and friends are built to be fast, which is exactly wrong for passwords because it helps attackers guess quickly. Password storage needs a deliberately slow, salted algorithm such as Argon2, bcrypt, or scrypt. Use the hashes here for integrity checking, never for credentials.',
+  },
+  {
+    q: 'Why do my results differ from the command line?',
+    a: 'Almost always a trailing newline. Running echo "hello" | sha256sum hashes six bytes because echo appends a newline; this tool hashes exactly the five characters you typed. Use echo -n to drop the newline and the two will agree.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="Hash Generator — MD5, SHA-1, SHA-256 &amp; SHA-512"
+  seoDescription="Generate MD5, SHA-1, SHA-256, SHA-384 and SHA-512 hashes from text or files, and verify a download against a published checksum. Nothing is uploaded."
+  alsoKnownAs={['MD5 generator', 'SHA-256 calculator', 'Checksum calculator', 'File hash verifier']}
+>
+  <div class="calc-cards" role="region" aria-label="Hash generator">
+
+    <div class="calc-card">
+      <div class="hg-mode" role="group" aria-label="Input type">
+        <button class="hg-mode-btn active" id="hg-mode-text" aria-pressed="true">Hash text</button>
+        <button class="hg-mode-btn" id="hg-mode-file" aria-pressed="false">Hash a file</button>
+      </div>
+
+      <div id="hg-text-pane">
+        <textarea
+          id="hg-input"
+          class="input hg-textarea"
+          rows="5"
+          spellcheck="false"
+          placeholder="Type or paste text to hash…"
+          aria-label="Text to hash"></textarea>
+        <p class="hg-hint">Hashes update as you type. Encoded as UTF-8, with no trailing newline added.</p>
+      </div>
+
+      <div id="hg-file-pane" class="hidden">
+        <div class="hg-drop" id="hg-drop" tabindex="0" role="button" aria-label="Drop a file here or click to browse">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" class="hg-drop-icon">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <p class="hg-drop-title">Drag &amp; drop a file</p>
+          <p class="hg-drop-sub">or click to browse — read locally, never uploaded</p>
+          <input type="file" id="hg-file" hidden />
+        </div>
+        <p class="hg-file-name hidden" id="hg-file-name"></p>
+      </div>
+    </div>
+
+    <div class="calc-card">
+      <p class="calc-card-title">Hashes</p>
+      <div class="hg-rows" id="hg-results"></div>
+    </div>
+
+    <div class="calc-card">
+      <p class="calc-card-title">Verify against a published checksum</p>
+      <input
+        type="text"
+        id="hg-expected"
+        class="input hg-expected"
+        spellcheck="false"
+        placeholder="Paste the expected checksum here…"
+        aria-label="Expected checksum" />
+      <p class="hg-verdict hidden" id="hg-verdict" role="status"></p>
+      <p class="hg-hint">The algorithm is detected automatically from the length of what you paste.</p>
+    </div>
+
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="hg-guide">
+    <h2 id="hg-guide">What a Hash Function Does</h2>
+    <p>A cryptographic hash takes input of any length and produces a fixed-length digest. The same input always gives the same digest, a single changed bit changes the output completely, and the process cannot be run backwards. That combination makes hashes ideal for proving that a file has arrived intact — if one byte was corrupted in transit, the checksum will not match.</p>
+
+    <h3>Choosing an Algorithm</h3>
+    <table>
+      <thead><tr><th>Algorithm</th><th>Digest length</th><th>Status</th><th>Use it for</th></tr></thead>
+      <tbody>
+        <tr><td>MD5</td><td>128 bits (32 hex)</td><td>Broken since 2004</td><td>Legacy checksums only</td></tr>
+        <tr><td>SHA-1</td><td>160 bits (40 hex)</td><td>Broken since 2017</td><td>Legacy compatibility only</td></tr>
+        <tr><td>SHA-256</td><td>256 bits (64 hex)</td><td>Secure</td><td>The sensible default</td></tr>
+        <tr><td>SHA-384</td><td>384 bits (96 hex)</td><td>Secure</td><td>Higher-assurance use</td></tr>
+        <tr><td>SHA-512</td><td>512 bits (128 hex)</td><td>Secure</td><td>Fast on 64-bit hardware</td></tr>
+      </tbody>
+    </table>
+
+    <h3>What "Broken" Actually Means</h3>
+    <p>A hash is considered broken when someone can produce a <strong>collision</strong> — two different inputs with the same digest. For MD5 this now takes seconds; for SHA-1 the SHAttered attack demonstrated it in 2017 with two different PDFs sharing a digest. That does not mean an attacker can reverse your hash or work out your input. It means they can craft a malicious file that matches a legitimate file's checksum, which destroys the guarantee you were relying on.</p>
+
+    <h3>Verifying a Download Properly</h3>
+    <ol>
+      <li>Get the checksum from the project's own site, over HTTPS — never from the same mirror that served the file.</li>
+      <li>Hash your downloaded copy here using the algorithm the project published.</li>
+      <li>Paste their value into the comparison box above and confirm it matches.</li>
+      <li>If it does not match, delete the file. A mismatch means corruption or tampering.</li>
+    </ol>
+    <p>A checksum only proves the file matches what the publisher intended. It does not prove the publisher is trustworthy, and if an attacker controls the page, they control both the file and the checksum. A GPG signature is the stronger guarantee where one is offered.</p>
+
+    <h3>Hashes Are Not for Passwords</h3>
+    <p>This bears repeating because the mistake is so common and so damaging. Every algorithm here is built for speed — modern hardware computes billions of SHA-256 digests per second. For password storage you want the opposite: a slow, memory-hard, salted function such as Argon2id, bcrypt, or scrypt, which makes each guess expensive. A database of unsalted SHA-256 password hashes is barely better than plaintext.</p>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/developer/password-generator/">Password Generator</a> — create the strong secrets that should never be stored as a plain hash.</li>
+      <li><a href="/developer/base64-encoder/">Base64 Encoder / Decoder</a> — convert digests between encodings.</li>
+      <li><a href="/developer/ssl-certificate-decoder/">SSL Certificate Decoder</a> — certificate fingerprints are hashes too.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<!-- is:global — the hash rows are generated at runtime with innerHTML, so Astro's
+     scoped data-astro-cid attribute never reaches them. All selectors are `hg-` prefixed. -->
+<style is:global>
+  .hg-mode {
+    display: flex; flex-wrap: wrap; gap: .375rem; background: var(--color-bg-secondary);
+    padding: .3125rem; border-radius: var(--radius-lg); margin-bottom: 1.25rem;
+  }
+  .hg-mode-btn {
+    flex: 1; min-width: 9rem; padding: .5rem .875rem; border: none; background: transparent;
+    color: var(--color-text-muted); font-size: var(--text-sm); font-weight: 600;
+    border-radius: calc(var(--radius-lg) - 3px); cursor: pointer; transition: background .15s, color .15s;
+  }
+  .hg-mode-btn.active { background: var(--color-bg-card); color: var(--color-primary); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+  .hg-textarea {
+    width: 100%; font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-sm); line-height: 1.6; resize: vertical;
+  }
+  .hg-hint { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: .5rem; }
+
+  .hg-drop {
+    border: 2px dashed var(--color-border); border-radius: var(--radius-xl);
+    padding: 1.75rem 1.25rem; text-align: center; cursor: pointer;
+    background: var(--color-bg-secondary); transition: border-color .15s, background .15s;
+  }
+  .hg-drop:hover, .hg-drop:focus-visible { border-color: var(--color-primary); }
+  .hg-drop.dragging { border-color: var(--color-primary); background: var(--color-primary-light); }
+  .hg-drop-icon { width: 2rem; height: 2rem; color: var(--color-primary); margin-bottom: .4375rem; }
+  .hg-drop-title { font-weight: 700; color: var(--color-text); }
+  .hg-drop-sub { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: .25rem; }
+  .hg-file-name {
+    margin-top: .875rem; font-size: var(--text-sm); font-weight: 600;
+    color: var(--color-text); word-break: break-all;
+  }
+
+  .hg-rows { display: grid; gap: .875rem; }
+  .hg-row {
+    display: grid; grid-template-columns: 1fr; gap: .25rem;
+    padding-bottom: .875rem; border-bottom: 1px solid var(--color-border);
+  }
+  .hg-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .hg-row-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+  .hg-algo { font-size: var(--text-sm); font-weight: 700; color: var(--color-text); }
+  .hg-algo small { font-weight: 500; color: var(--color-text-muted); margin-left: .375rem; }
+  .hg-weak {
+    font-size: .625rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+    background: #FEF3C7; color: #92400E; padding: .0625rem .375rem; border-radius: 4px; margin-left: .4375rem;
+  }
+  [data-theme="dark"] .hg-weak { background: #451A03; color: #FDE68A; }
+  .hg-copy {
+    background: var(--color-bg-secondary); border: 1px solid var(--color-border);
+    color: var(--color-primary); font-size: var(--text-xs); font-weight: 600;
+    padding: .1875rem .5rem; border-radius: var(--radius-md); cursor: pointer; white-space: nowrap;
+  }
+  .hg-copy:hover { border-color: var(--color-primary); }
+  .hg-digest {
+    font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--text-xs);
+    color: var(--color-text); word-break: break-all; line-height: 1.6;
+    background: var(--color-bg-secondary); border: 1px solid var(--color-border);
+    border-radius: var(--radius-md); padding: .5rem .625rem; user-select: all;
+  }
+  .hg-digest--match { border-color: #059669; box-shadow: 0 0 0 1px #059669; }
+
+  .hg-expected { width: 100%; font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--text-sm); }
+  .hg-verdict {
+    margin-top: .875rem; padding: .75rem 1rem; border-radius: var(--radius-lg);
+    font-size: var(--text-sm); border: 1.5px solid;
+  }
+  .hg-verdict--ok  { background:#D1FAE5; border-color:#6EE7B7; color:#065F46; }
+  .hg-verdict--bad { background:#FEE2E2; border-color:#FCA5A5; color:#991B1B; }
+  [data-theme="dark"] .hg-verdict--ok  { background:#022C22; border-color:#065F46; color:#6EE7B7; }
+  [data-theme="dark"] .hg-verdict--bad { background:#450A0A; border-color:#7F1D1D; color:#FCA5A5; }
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: string) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+  // ── MD5 ──────────────────────────────────────────────────────
+  // WebCrypto deliberately omits MD5, so it is implemented here (RFC 1321).
+  // Kept only because many projects still publish MD5 checksums.
+  function md5(bytes: Uint8Array): string {
+    const S = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,
+               5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
+               4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,
+               6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+    const K = new Uint32Array(64);
+    for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296);
+
+    const len = bytes.length;
+    const bitLen = len * 8;
+    // Pad to 56 mod 64, then append the 64-bit little-endian length.
+    const padded = new Uint8Array((((len + 8) >> 6) + 1) * 64);
+    padded.set(bytes);
+    padded[len] = 0x80;
+    const dv = new DataView(padded.buffer);
+    dv.setUint32(padded.length - 8, bitLen >>> 0, true);
+    dv.setUint32(padded.length - 4, Math.floor(bitLen / 4294967296), true);
+
+    let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+    const rotl = (x: number, c: number) => (x << c) | (x >>> (32 - c));
+
+    for (let off = 0; off < padded.length; off += 64) {
+      const M = new Uint32Array(16);
+      for (let i = 0; i < 16; i++) M[i] = dv.getUint32(off + i * 4, true);
+      let A = a0, B = b0, C = c0, D = d0;
+      for (let i = 0; i < 64; i++) {
+        let F: number, g: number;
+        if (i < 16)      { F = (B & C) | (~B & D);          g = i; }
+        else if (i < 32) { F = (D & B) | (~D & C);          g = (5 * i + 1) % 16; }
+        else if (i < 48) { F = B ^ C ^ D;                   g = (3 * i + 5) % 16; }
+        else             { F = C ^ (B | ~D);                g = (7 * i) % 16; }
+        F = (F + A + K[i] + M[g]) >>> 0;
+        A = D; D = C; C = B;
+        B = (B + rotl(F, S[i])) >>> 0;
+      }
+      a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0;
+      c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+    }
+
+    const le = (n: number) =>
+      [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]
+        .map((x) => x.toString(16).padStart(2, '0')).join('');
+    return le(a0) + le(b0) + le(c0) + le(d0);
+  }
+
+  const toHex = (buf: ArrayBuffer) =>
+    Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+
+  const ALGOS = [
+    { id: 'MD5',     bits: 128, weak: true,  note: 'broken — legacy checksums only' },
+    { id: 'SHA-1',   bits: 160, weak: true,  note: 'broken — legacy compatibility only' },
+    { id: 'SHA-256', bits: 256, weak: false, note: 'recommended default' },
+    { id: 'SHA-384', bits: 384, weak: false, note: '' },
+    { id: 'SHA-512', bits: 512, weak: false, note: '' },
+  ];
+
+  let digests: Record<string, string> = {};
+
+  async function hashBytes(bytes: Uint8Array) {
+    digests = {};
+    const subtle = globalThis.crypto?.subtle;
+
+    digests['MD5'] = md5(bytes);
+
+    if (subtle) {
+      // Copy so a subarray view cannot leak surrounding bytes into the digest.
+      const buf = new Uint8Array(bytes).buffer;
+      for (const a of ALGOS) {
+        if (a.id === 'MD5') continue;
+        try { digests[a.id] = toHex(await subtle.digest(a.id, buf)); }
+        catch { digests[a.id] = ''; }
+      }
+    }
+    renderResults();
+    verify();
+  }
+
+  function renderResults() {
+    const subtleMissing = !globalThis.crypto?.subtle;
+    $('hg-results').innerHTML = ALGOS.map((a) => {
+      const d = digests[a.id] ?? '';
+      const body = d
+        ? `<div class="hg-digest" id="hg-d-${a.id}">${esc(d)}</div>`
+        : `<div class="hg-digest">${subtleMissing ? 'Requires a secure (HTTPS) connection' : 'Not supported by this browser'}</div>`;
+      return `<div class="hg-row">
+        <div class="hg-row-head">
+          <span class="hg-algo">${a.id}<small>${a.bits} bits</small>${a.weak ? `<span class="hg-weak">${esc(a.note)}</span>` : ''}</span>
+          ${d ? `<button class="hg-copy" data-algo="${a.id}">Copy</button>` : ''}
+        </div>
+        ${body}
+      </div>`;
+    }).join('');
+
+    $('hg-results').querySelectorAll<HTMLButtonElement>('.hg-copy').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(digests[btn.dataset.algo!] ?? ''); btn.textContent = 'Copied'; }
+        catch { btn.textContent = 'Ctrl+C'; }
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+  }
+
+  function verify() {
+    const expected = ($('hg-expected') as HTMLInputElement).value.trim().toLowerCase().replace(/\s+/g, '');
+    const v = $('hg-verdict');
+    document.querySelectorAll('.hg-digest--match').forEach((e) => e.classList.remove('hg-digest--match'));
+
+    if (!expected) { v.className = 'hg-verdict hidden'; return; }
+
+    const match = Object.entries(digests).find(([, d]) => d && d.toLowerCase() === expected);
+    if (match) {
+      v.className = 'hg-verdict hg-verdict--ok';
+      v.textContent = `Match — the ${match[0]} hash of your input is identical to the checksum you pasted.`;
+      document.getElementById(`hg-d-${match[0]}`)?.classList.add('hg-digest--match');
+      return;
+    }
+
+    const byLen = ALGOS.find((a) => a.bits / 4 === expected.length);
+    v.className = 'hg-verdict hg-verdict--bad';
+    v.textContent = byLen
+      ? `No match. That looks like a ${byLen.id} checksum (${expected.length} hex characters), but it does not equal this input's ${byLen.id} hash. The file may be corrupt or altered.`
+      : `No match, and the length (${expected.length} characters) does not correspond to any supported algorithm. Check for a truncated or mistyped value.`;
+  }
+
+  // ── Input handling ───────────────────────────────────────────
+  const inputEl = $('hg-input') as HTMLTextAreaElement;
+
+  const hashText = () => hashBytes(new TextEncoder().encode(inputEl.value));
+
+  inputEl.addEventListener('input', hashText);
+  $('hg-expected').addEventListener('input', verify);
+
+  function setMode(text: boolean) {
+    $('hg-mode-text').classList.toggle('active', text);
+    $('hg-mode-text').setAttribute('aria-pressed', String(text));
+    $('hg-mode-file').classList.toggle('active', !text);
+    $('hg-mode-file').setAttribute('aria-pressed', String(!text));
+    $('hg-text-pane').classList.toggle('hidden', !text);
+    $('hg-file-pane').classList.toggle('hidden', text);
+    if (text) hashText();
+  }
+  $('hg-mode-text').addEventListener('click', () => setMode(true));
+  $('hg-mode-file').addEventListener('click', () => setMode(false));
+
+  const dropEl = $('hg-drop');
+  const fileEl = $('hg-file') as HTMLInputElement;
+
+  function handleFile(file: File) {
+    const nameEl = $('hg-file-name');
+    nameEl.textContent = `Hashing ${file.name}…`;
+    nameEl.classList.remove('hidden');
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const bytes = new Uint8Array(reader.result as ArrayBuffer);
+      const kb = bytes.length < 1048576
+        ? `${(bytes.length / 1024).toFixed(1)} KB`
+        : `${(bytes.length / 1048576).toFixed(2)} MB`;
+      nameEl.textContent = `${file.name} · ${kb}`;
+      await hashBytes(bytes);
+    };
+    reader.onerror = () => { nameEl.textContent = 'Could not read that file.'; };
+    reader.readAsArrayBuffer(file);
+  }
+
+  dropEl.addEventListener('click', () => fileEl.click());
+  dropEl.addEventListener('keydown', (e) => {
+    const k = (e as KeyboardEvent).key;
+    if (k === 'Enter' || k === ' ') { e.preventDefault(); fileEl.click(); }
+  });
+  fileEl.addEventListener('change', () => { if (fileEl.files?.[0]) handleFile(fileEl.files[0]); });
+  ['dragenter', 'dragover'].forEach((ev) =>
+    dropEl.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dropEl.classList.add('dragging'); }));
+  ['dragleave', 'drop'].forEach((ev) =>
+    dropEl.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dropEl.classList.remove('dragging'); }));
+  dropEl.addEventListener('drop', (e) => {
+    const f = (e as DragEvent).dataTransfer?.files?.[0];
+    if (f) handleFile(f);
+  });
+
+  hashText();
+</script>

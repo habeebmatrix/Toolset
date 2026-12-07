@@ -1,0 +1,435 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'timezone-converter')!;
+
+const faqs = [
+  {
+    q: 'Does this handle daylight saving time?',
+    a: 'Yes, automatically. The tool uses your browser\'s built-in IANA time zone database through the Intl API, so each zone\'s offset is calculated for the specific date and time you pick — not a fixed value. Change the date across a DST transition and you will see the offsets shift accordingly.',
+  },
+  {
+    q: 'Why pick a city rather than a UTC offset?',
+    a: 'Offsets change twice a year in much of the world, so "UTC+1" is only true for part of the year in London or Berlin. Choosing a city pins you to a zone like Europe/London, which carries the full history and future rules for that place, including when its clocks change.',
+  },
+  {
+    q: 'What does the coloured grid show?',
+    a: 'Each row is one city and each column is one hour of the base day. Green marks typical working hours (09:00–17:00) in that city, amber marks the shoulder hours either side, and grey marks night. Scanning down a column shows instantly whether a given moment is reasonable for everybody.',
+  },
+  {
+    q: 'Why does a city show a different date to mine?',
+    a: 'Because time zones span more than 24 hours end to end. When it is Monday evening in Los Angeles it is already Tuesday morning in Tokyo. Any row whose date differs from the base is labelled with +1 or -1 so a day boundary is never missed when scheduling.',
+  },
+  {
+    q: 'Can I share a comparison with colleagues?',
+    a: 'Yes. The page URL updates as you add cities and change the time, so copying the address bar gives everyone the same view. The link encodes only the zones and the moment you selected — no personal data is involved.',
+  },
+  {
+    q: 'What about zones with unusual offsets?',
+    a: 'They are handled correctly. India is UTC+5:30, Nepal is UTC+5:45, parts of Australia use UTC+8:45, and Chatham Islands uses UTC+12:45. Because the calculation comes from the IANA database rather than whole-hour arithmetic, these all display accurately.',
+  },
+  {
+    q: 'Is UTC the same as GMT?',
+    a: 'In everyday use they are interchangeable, and both sit at offset zero. Strictly, GMT is a time zone still observed in parts of the UK and Africa, while UTC is the atomic time standard the world synchronises to. For scheduling, treating them as identical is fine.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="Time Zone Converter — Compare Times Across Cities"
+  seoDescription="Convert a time between multiple time zones at once and find a meeting slot that works for everyone. Automatic daylight saving, working-hours grid, shareable link."
+  alsoKnownAs={['Timezone converter', 'World clock', 'Meeting planner', 'Time difference calculator']}
+>
+  <div class="calc-cards" role="region" aria-label="Time zone converter">
+
+    <div class="calc-card">
+      <p class="calc-card-title">Base time</p>
+      <div class="tz-base">
+        <div class="tz-base-field">
+          <label class="tz-label" for="tz-date">Date &amp; time</label>
+          <input type="datetime-local" id="tz-date" class="input" step="60" aria-label="Base date and time" />
+        </div>
+        <div class="tz-base-field">
+          <label class="tz-label" for="tz-base-zone">In time zone</label>
+          <select id="tz-base-zone" class="input" aria-label="Base time zone"></select>
+        </div>
+      </div>
+      <div class="calc-card-actions tz-actions">
+        <button class="btn btn-secondary" id="tz-now">Set to now</button>
+        <button class="btn btn-secondary" id="tz-share">Copy share link</button>
+      </div>
+    </div>
+
+    <div class="calc-card">
+      <p class="calc-card-title">Cities to compare</p>
+      <div class="tz-add">
+        <select id="tz-picker" class="input" aria-label="Add a time zone"></select>
+        <button class="btn btn-primary" id="tz-add-btn">Add</button>
+      </div>
+      <div class="tz-list" id="tz-list"></div>
+    </div>
+
+    <div class="calc-card">
+      <div class="tz-grid-head">
+        <p class="calc-card-title" style="margin:0">Working-hours overlap</p>
+        <div class="tz-legend">
+          <span><i class="tz-sw tz-sw--work"></i> 09–17</span>
+          <span><i class="tz-sw tz-sw--edge"></i> 07–09, 17–20</span>
+          <span><i class="tz-sw tz-sw--night"></i> night</span>
+        </div>
+      </div>
+      <div class="tz-grid-wrap"><div id="tz-grid"></div></div>
+      <p class="tz-hint">Each column is one hour of the base day. Click a column to set that hour as the base time.</p>
+    </div>
+
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="tz-guide">
+    <h2 id="tz-guide">Scheduling Across Time Zones</h2>
+    <p>The hard part of a global meeting is not arithmetic, it is noticing the edge cases — a date that rolls over, a country that changed its clocks last weekend, or a half-hour offset nobody expected. This tool shows one chosen moment in every city at once, so those problems are visible rather than discovered afterwards.</p>
+
+    <h3>Why Offsets Are Not Fixed</h3>
+    <p>Roughly a quarter of the world observes daylight saving time, and the dates differ by country. Europe changes on the last Sunday in March and October; North America changes in March and November; most of Asia and Africa do not change at all; and the southern hemisphere shifts in the opposite direction to the northern. For several weeks a year, the gap between London and New York is four hours rather than the usual five.</p>
+    <p>This is why scheduling by offset fails and scheduling by city works. <code>Europe/London</code> carries every rule that has ever applied there, so the correct offset is derived for whatever date you choose.</p>
+
+    <h3>Offsets That Catch People Out</h3>
+    <table>
+      <thead><tr><th>Zone</th><th>Offset</th><th>Note</th></tr></thead>
+      <tbody>
+        <tr><td>India (Kolkata)</td><td>UTC+5:30</td><td>Half-hour offset, no DST</td></tr>
+        <tr><td>Nepal (Kathmandu)</td><td>UTC+5:45</td><td>Quarter-hour offset</td></tr>
+        <tr><td>Iran (Tehran)</td><td>UTC+3:30</td><td>Dropped DST in 2022</td></tr>
+        <tr><td>Chatham Islands</td><td>UTC+12:45</td><td>Observes DST too</td></tr>
+        <tr><td>Arizona (Phoenix)</td><td>UTC−7</td><td>No DST, unlike the rest of US Mountain</td></tr>
+        <tr><td>Lord Howe Island</td><td>UTC+10:30</td><td>Shifts by only 30 minutes for DST</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Practical Rules for Distributed Teams</h3>
+    <ul>
+      <li><strong>Always state the zone.</strong> "15:00 UTC" is unambiguous; "3pm" is not.</li>
+      <li><strong>Rotate the pain.</strong> If one region always takes the early call, alternate the slot so the burden is shared.</li>
+      <li><strong>Avoid the week of a clock change.</strong> Offsets differ between regions for a week or two each spring and autumn.</li>
+      <li><strong>Send calendar invitations, not times in prose.</strong> Calendar software converts correctly for each attendee; a message saying "9am" does not.</li>
+      <li><strong>Watch the date line.</strong> A Friday afternoon call in California is Saturday morning in Sydney.</li>
+    </ul>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/date-time/unix-timestamp-converter/">Unix Timestamp Converter</a> — the zone-free way to store a moment.</li>
+      <li><a href="/date-time/days-between-dates/">Days Between Dates</a> — measure longer intervals.</li>
+      <li><a href="/date-time/age-calculator/">Age Calculator</a> — exact age from a date of birth.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<!-- is:global — the city rows and hour grid are generated at runtime with innerHTML,
+     so Astro's scoped data-astro-cid attribute never reaches them. Selectors are `tz-` prefixed. -->
+<style is:global>
+  .tz-base { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+  @media (min-width: 560px) { .tz-base { grid-template-columns: repeat(2, 1fr); } }
+  .tz-label { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--color-text); margin-bottom: .4375rem; }
+  .tz-actions { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--color-border); }
+
+  .tz-add { display: flex; gap: .625rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .tz-add select { flex: 1; min-width: 14rem; }
+
+  .tz-list { display: grid; gap: .625rem; }
+  .tz-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+    background: var(--color-bg-secondary); border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg); padding: .875rem 1rem;
+  }
+  .tz-item--base { border-color: var(--color-primary-muted); background: var(--color-primary-light); }
+  .tz-city { font-size: var(--text-sm); font-weight: 700; color: var(--color-text); }
+  .tz-zone { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: .125rem; }
+  .tz-time-wrap { display: flex; align-items: baseline; gap: .625rem; margin-left: auto; }
+  .tz-time {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-xl); font-weight: 800; color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+  }
+  .tz-meta { font-size: var(--text-xs); color: var(--color-text-muted); text-align: right; }
+  .tz-dayoff { color: #B45309; font-weight: 700; }
+  [data-theme="dark"] .tz-dayoff { color: #FCD34D; }
+  .tz-remove {
+    background: none; border: none; color: var(--color-text-muted);
+    font-size: var(--text-lg); cursor: pointer; line-height: 1; padding: 0 .25rem;
+  }
+  .tz-remove:hover { color: #DC2626; }
+
+  .tz-grid-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .tz-legend { display: flex; gap: .875rem; flex-wrap: wrap; font-size: var(--text-xs); color: var(--color-text-muted); }
+  .tz-sw { display: inline-block; width: .625rem; height: .625rem; border-radius: 3px; margin-right: .3125rem; vertical-align: middle; }
+  .tz-sw--work  { background: #059669; }
+  .tz-sw--edge  { background: #D97706; }
+  .tz-sw--night { background: var(--color-border); }
+
+  .tz-grid-wrap { overflow-x: auto; }
+  .tz-grid-table { border-collapse: collapse; font-size: var(--text-xs); min-width: 46rem; }
+  .tz-grid-table th, .tz-grid-table td { padding: 0; }
+  .tz-grid-city {
+    text-align: left; padding-right: .75rem !important; white-space: nowrap;
+    font-weight: 600; color: var(--color-text); position: sticky; left: 0;
+    background: var(--color-bg-card);
+  }
+  .tz-cell {
+    width: 1.75rem; height: 1.75rem; text-align: center; vertical-align: middle;
+    border: 1px solid var(--color-bg-card); font-variant-numeric: tabular-nums;
+    cursor: pointer; color: #fff; font-size: .625rem;
+  }
+  .tz-cell--work  { background: #059669; }
+  .tz-cell--edge  { background: #D97706; }
+  .tz-cell--night { background: var(--color-border); color: var(--color-text-muted); }
+  .tz-cell--sel { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+  .tz-hour-head { font-weight: 600; color: var(--color-text-muted); text-align: center; font-size: .625rem; padding-bottom: .25rem !important; }
+  .tz-hint { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: .75rem; }
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: string) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  // Browsers expose the full IANA list via Intl; fall back to a curated set.
+  const FALLBACK = [
+    'UTC', 'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'Europe/Madrid', 'Europe/Moscow',
+    'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
+    'America/Sao_Paulo', 'America/Toronto', 'Africa/Lagos', 'Africa/Cairo', 'Africa/Johannesburg',
+    'Asia/Dubai', 'Asia/Karachi', 'Asia/Kolkata', 'Asia/Kathmandu', 'Asia/Dhaka', 'Asia/Bangkok',
+    'Asia/Singapore', 'Asia/Shanghai', 'Asia/Tokyo', 'Asia/Seoul', 'Australia/Perth',
+    'Australia/Sydney', 'Pacific/Auckland', 'Pacific/Honolulu',
+  ];
+
+  function allZones(): string[] {
+    try {
+      const anyIntl = Intl as unknown as { supportedValuesOf?: (k: string) => string[] };
+      const list = anyIntl.supportedValuesOf?.('timeZone');
+      if (list && list.length) return ['UTC', ...list.filter((z) => z !== 'UTC')];
+    } catch { /* fall through */ }
+    return FALLBACK;
+  }
+
+  const ZONES = allZones();
+
+  /**
+   * Intl.supportedValuesOf returns canonical names, which in some engines are
+   * the legacy aliases (Asia/Calcutta, not Asia/Kolkata). Membership of that
+   * list is therefore the wrong validity test — ask Intl directly instead, so
+   * modern names in a shared link still work.
+   */
+  function isValidZone(z: string): boolean {
+    try { new Intl.DateTimeFormat('en-US', { timeZone: z }); return true; }
+    catch { return false; }
+  }
+  const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const cityOf = (z: string) => z === 'UTC' ? 'UTC' : z.split('/').pop()!.replace(/_/g, ' ');
+
+  /**
+   * Offset of `tz` from UTC, in minutes, at the given instant.
+   * Derived by formatting the instant in that zone and reading the wall clock
+   * back — the only reliable way without shipping a tz database.
+   */
+  function offsetMinutes(date: Date, tz: string): number {
+    const dtf = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+    const p: Record<string, string> = {};
+    for (const part of dtf.formatToParts(date)) p[part.type] = part.value;
+    const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+    return Math.round((asUtc - date.getTime()) / 60000);
+  }
+
+  /** Wall-clock time in `tz` → the UTC instant it refers to. */
+  function zonedToInstant(y: number, mo: number, d: number, h: number, mi: number, tz: string): number {
+    const naive = Date.UTC(y, mo - 1, d, h, mi);
+    let ts = naive;
+    // Two passes converge even across a DST boundary.
+    for (let i = 0; i < 2; i++) ts = naive - offsetMinutes(new Date(ts), tz) * 60000;
+    return ts;
+  }
+
+  function fmtOffset(mins: number): string {
+    const sign = mins >= 0 ? '+' : '-';
+    const a = Math.abs(mins);
+    return `UTC${sign}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
+  }
+
+  interface ZoneParts { y: number; mo: number; d: number; h: number; mi: number; weekday: string; abbr: string; }
+
+  function partsIn(date: Date, tz: string): ZoneParts {
+    const dtf = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', weekday: 'short', timeZoneName: 'short',
+    });
+    const p: Record<string, string> = {};
+    for (const part of dtf.formatToParts(date)) p[part.type] = part.value;
+    return {
+      y: +p.year, mo: +p.month, d: +p.day, h: +p.hour, mi: +p.minute,
+      weekday: p.weekday ?? '', abbr: p.timeZoneName ?? '',
+    };
+  }
+
+  // ── State ────────────────────────────────────────────────────
+  let baseZone = localZone;
+  let zones: string[] = [];
+  let baseInstant = Date.now();
+
+  function fillSelect(el: HTMLSelectElement, selected?: string) {
+    const list = [...new Set([...ZONES, ...zones, baseZone, selected ?? ''].filter(Boolean))]
+      .sort((a, b) => cityOf(a).localeCompare(cityOf(b)));
+    el.innerHTML = list.map((z) =>
+      `<option value="${esc(z)}"${z === selected ? ' selected' : ''}>${esc(cityOf(z))} — ${esc(z)}</option>`
+    ).join('');
+  }
+
+  function readUrl() {
+    const q = new URLSearchParams(location.search);
+    const z = q.get('z');
+    const t = q.get('t');
+    const b = q.get('b');
+    if (b && isValidZone(b)) baseZone = b;
+    if (z) zones = z.split(',').filter(isValidZone);
+    if (t && /^\d+$/.test(t)) baseInstant = Number(t) * 1000;
+  }
+
+  function writeUrl() {
+    const q = new URLSearchParams();
+    q.set('b', baseZone);
+    if (zones.length) q.set('z', zones.join(','));
+    q.set('t', String(Math.floor(baseInstant / 1000)));
+    history.replaceState(null, '', `${location.pathname}?${q}`);
+  }
+
+  function syncDateInput() {
+    const p = partsIn(new Date(baseInstant), baseZone);
+    ($('tz-date') as HTMLInputElement).value =
+      `${p.y}-${pad(p.mo)}-${pad(p.d)}T${pad(p.h)}:${pad(p.mi)}`;
+  }
+
+  function hourClass(h: number): string {
+    if (h >= 9 && h < 17) return 'tz-cell--work';
+    if ((h >= 7 && h < 9) || (h >= 17 && h < 20)) return 'tz-cell--edge';
+    return 'tz-cell--night';
+  }
+
+  function render() {
+    const base = new Date(baseInstant);
+    const baseParts = partsIn(base, baseZone);
+    const baseDayNum = Date.UTC(baseParts.y, baseParts.mo - 1, baseParts.d);
+
+    // ── City rows ──
+    const all = [baseZone, ...zones.filter((z) => z !== baseZone)];
+    $('tz-list').innerHTML = all.map((z) => {
+      const p = partsIn(base, z);
+      const dayNum = Date.UTC(p.y, p.mo - 1, p.d);
+      const dayDiff = Math.round((dayNum - baseDayNum) / 86400000);
+      const off = offsetMinutes(base, z);
+      const isBase = z === baseZone;
+      return `<div class="tz-item${isBase ? ' tz-item--base' : ''}">
+        <div>
+          <div class="tz-city">${esc(cityOf(z))}${isBase ? ' · base' : ''}</div>
+          <div class="tz-zone">${esc(z)} · ${esc(fmtOffset(off))}${p.abbr ? ` · ${esc(p.abbr)}` : ''}</div>
+        </div>
+        <div class="tz-time-wrap">
+          <span class="tz-time">${pad(p.h)}:${pad(p.mi)}</span>
+          <span class="tz-meta">${esc(p.weekday)} ${pad(p.d)}/${pad(p.mo)}${
+            dayDiff !== 0 ? `<br><span class="tz-dayoff">${dayDiff > 0 ? '+' : ''}${dayDiff} day</span>` : ''
+          }</span>
+          ${isBase ? '' : `<button class="tz-remove" data-z="${esc(z)}" aria-label="Remove ${esc(cityOf(z))}">×</button>`}
+        </div>
+      </div>`;
+    }).join('');
+
+    $('tz-list').querySelectorAll<HTMLButtonElement>('.tz-remove').forEach((b) =>
+      b.addEventListener('click', () => {
+        zones = zones.filter((z) => z !== b.dataset.z);
+        writeUrl(); render();
+      }));
+
+    // ── Hour grid: 24 hours of the base day ──
+    const startOfDay = zonedToInstant(baseParts.y, baseParts.mo, baseParts.d, 0, 0, baseZone);
+    const headCells = Array.from({ length: 24 }, (_, i) =>
+      `<th class="tz-hour-head">${pad(i)}</th>`).join('');
+
+    const bodyRows = all.map((z) => {
+      const cells = Array.from({ length: 24 }, (_, i) => {
+        const inst = new Date(startOfDay + i * 3600000);
+        const p = partsIn(inst, z);
+        const sel = i === baseParts.h ? ' tz-cell--sel' : '';
+        return `<td class="tz-cell ${hourClass(p.h)}${sel}" data-h="${i}" title="${esc(cityOf(z))} ${pad(p.h)}:${pad(p.mi)}">${pad(p.h)}</td>`;
+      }).join('');
+      return `<tr><th class="tz-grid-city">${esc(cityOf(z))}</th>${cells}</tr>`;
+    }).join('');
+
+    $('tz-grid').innerHTML =
+      `<table class="tz-grid-table"><thead><tr><th class="tz-grid-city"></th>${headCells}</tr></thead><tbody>${bodyRows}</tbody></table>`;
+
+    $('tz-grid').querySelectorAll<HTMLTableCellElement>('.tz-cell').forEach((c) =>
+      c.addEventListener('click', () => {
+        baseInstant = startOfDay + Number(c.dataset.h) * 3600000;
+        syncDateInput(); writeUrl(); render();
+      }));
+  }
+
+  // ── Init ─────────────────────────────────────────────────────
+  readUrl();
+  if (zones.length === 0) {
+    zones = ['America/New_York', 'Europe/London', 'Asia/Kolkata', 'Asia/Tokyo']
+      .filter((z) => z !== baseZone && isValidZone(z));
+  }
+
+  fillSelect($('tz-base-zone') as HTMLSelectElement, baseZone);
+  fillSelect($('tz-picker') as HTMLSelectElement, 'Europe/Paris');
+  syncDateInput();
+  render();
+  writeUrl();
+
+  $('tz-base-zone').addEventListener('change', () => {
+    // Keep the wall-clock reading the user is looking at, reinterpreted in the new zone
+    const v = ($('tz-date') as HTMLInputElement).value;
+    baseZone = ($('tz-base-zone') as HTMLSelectElement).value;
+    if (v) {
+      const [dPart, tPart] = v.split('T');
+      const [y, mo, d] = dPart.split('-').map(Number);
+      const [h, mi] = tPart.split(':').map(Number);
+      baseInstant = zonedToInstant(y, mo, d, h, mi, baseZone);
+    }
+    writeUrl(); render();
+  });
+
+  $('tz-date').addEventListener('change', () => {
+    const v = ($('tz-date') as HTMLInputElement).value;
+    if (!v) return;
+    const [dPart, tPart] = v.split('T');
+    const [y, mo, d] = dPart.split('-').map(Number);
+    const [h, mi] = tPart.split(':').map(Number);
+    baseInstant = zonedToInstant(y, mo, d, h, mi, baseZone);
+    writeUrl(); render();
+  });
+
+  $('tz-add-btn').addEventListener('click', () => {
+    const z = ($('tz-picker') as HTMLSelectElement).value;
+    if (z && !zones.includes(z) && z !== baseZone) { zones.push(z); writeUrl(); render(); }
+  });
+
+  $('tz-now').addEventListener('click', () => {
+    baseInstant = Date.now();
+    syncDateInput(); writeUrl(); render();
+  });
+
+  $('tz-share').addEventListener('click', async () => {
+    const btn = $('tz-share');
+    try { await navigator.clipboard.writeText(location.href); btn.textContent = 'Link copied'; }
+    catch { btn.textContent = 'Copy from address bar'; }
+    setTimeout(() => { btn.textContent = 'Copy share link'; }, 1800);
+  });
+</script>

@@ -19,10 +19,10 @@ source of truth in [`src/data/tools.ts`](src/data/tools.ts).
 ## Summary
 
 - **Categories:** 9
-- **Tools registered:** 26
-- **Tools live (ready):** 24
+- **Tools registered:** 33
+- **Tools live (ready):** 31
 - **Tools planned:** 2
-- **Built pages:** 37
+- **Built pages:** 44
 
 ---
 
@@ -65,6 +65,8 @@ Work with dates and times easily.
 |------|------|--------|-------------|
 | Days Between Dates | `days-between-dates` | ✅ | Exact days, weeks, months, and working days between two dates. |
 | Age Calculator | `age-calculator` | ✅ | Exact age in years/months/days, total days lived, next birthday countdown. |
+| Unix Timestamp Converter | `unix-timestamp-converter` | ✅ ⭐ 🆕 | Epoch ↔ date in seconds/ms/µs/ns, with UTC, local, ISO 8601 and a live clock. |
+| Time Zone Converter | `timezone-converter` | ✅ ⭐ 🆕 | Compare a moment across many cities with a working-hours grid and shareable link. |
 
 ## 5. Text & Writing
 **Slug:** `text` · **Accent:** `#7C3AED`
@@ -96,6 +98,7 @@ Practical tools for the office and creative work.
 | Tool | Slug | Status | Description |
 |------|------|--------|-------------|
 | Test Print Page | `test-print-page` | ✅ ⭐ 🆕 | Printer test page: colour accuracy, grayscale, ink coverage, gradients, text legibility, alignment, and a 1 cm grid. |
+| QR Code Generator | `qr-code-generator` | ✅ ⭐ 🆕 | Static QR codes for links, Wi-Fi, email, SMS and phone; SVG/PNG download, never expires. |
 
 ## 8. Unit Converters
 **Slug:** `converters` · **Accent:** `#0891B2`
@@ -112,6 +115,10 @@ Handy tools for developers.
 
 | Tool | Slug | Status | Description |
 |------|------|--------|-------------|
+| JWT Decoder | `jwt-decoder` | ✅ ⭐ 🆕 | Decode JWT header and payload, read every claim, check expiry, flag insecure algorithms. |
+| Password Generator | `password-generator` | ✅ ⭐ 🆕 | Cryptographically secure passwords and passphrases with real entropy scoring. |
+| Hash Generator | `hash-generator` | ✅ 🆕 | MD5, SHA-1, SHA-256/384/512 from text or files, plus checksum verification. |
+| Diff Checker | `diff-checker` | ✅ 🆕 | Compare two texts side-by-side or unified, with word-level highlighting. |
 | SSL Certificate Decoder | `ssl-certificate-decoder` | ✅ ⭐ 🆕 | Decode X.509 certificates (PEM/DER) fully client-side — domains, issuer, expiry, key, extensions, fingerprints. |
 | JSON Formatter | `json-formatter` | ✅ ⭐ 🆕 | Beautify, validate and minify JSON with syntax highlighting, key sorting and precise error locations. |
 | Base64 Encoder / Decoder | `base64-encoder` | ✅ ⭐ 🆕 | Unicode-safe Base64 and base64url, MIME wrapping, plus file-to-data-URI encoding. |

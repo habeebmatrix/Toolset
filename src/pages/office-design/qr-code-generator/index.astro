@@ -1,0 +1,778 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'qr-code-generator')!;
+
+const faqs = [
+  {
+    q: 'Is my data sent to a server to make the QR code?',
+    a: 'No. The QR code is encoded entirely in JavaScript in your browser, including the Reed-Solomon error correction. Nothing is uploaded, which matters because many free QR services route your link through their own domain so they can track scans — and can change or disable the destination later.',
+  },
+  {
+    q: 'Do these QR codes ever expire?',
+    a: 'Never. This generates a static QR code, meaning your URL or text is encoded directly into the pattern. There is no redirect, no tracking, no account, and no subscription that can lapse. Once you have the image it will keep working forever.',
+  },
+  {
+    q: 'Which error correction level should I choose?',
+    a: 'Medium is the right default for most uses. Low packs the most data into the smallest code and suits clean digital display. Quartile and High tolerate more damage — use High when printing on packaging, on anything that may get scratched or wet, or when placing a logo over the centre.',
+  },
+  {
+    q: 'Should I download SVG or PNG?',
+    a: 'SVG for anything printed. It is vector, so it stays perfectly sharp at any size from a business card to a billboard, and the file is tiny. Use PNG for places that will not accept SVG, such as some social platforms and older office software — pick a larger pixel size if it will be printed.',
+  },
+  {
+    q: 'How small can I print a QR code?',
+    a: 'As a rule of thumb the code should be at least one tenth of the scanning distance, with 2 cm square being a practical minimum for a phone held close. Always keep the quiet zone — the blank margin around the code — and always test with a real phone before committing to a print run.',
+  },
+  {
+    q: 'Can I change the colours?',
+    a: 'Yes, but keep strong contrast and never invert it. Scanners expect dark modules on a light background, so a dark colour on white is safe while light-on-dark fails on many readers. The tool warns you if the contrast drops too low to scan reliably.',
+  },
+  {
+    q: 'How does the Wi-Fi QR code work?',
+    a: 'It encodes your network name, password, and security type in a standard format that Android and iOS both recognise. Scanning it with the camera offers to join the network without typing the password. Remember that anyone who can see the code can join, so treat a printed one like a written-down password.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="QR Code Generator — Free, No Expiry, SVG &amp; PNG"
+  seoDescription="Create free QR codes for links, text, Wi-Fi, email and phone. Download as SVG or PNG. Generated in your browser — no tracking, no account, never expires."
+  alsoKnownAs={['Free QR code maker', 'URL to QR code', 'WiFi QR code generator', 'QR code SVG download']}
+>
+  <div class="calc-cards" role="region" aria-label="QR code generator">
+
+    <div class="calc-card">
+      <div class="qr-types" role="group" aria-label="QR code type">
+        <button class="qr-type-btn active" data-type="text" aria-pressed="true">Link or text</button>
+        <button class="qr-type-btn" data-type="wifi" aria-pressed="false">Wi-Fi</button>
+        <button class="qr-type-btn" data-type="email" aria-pressed="false">Email</button>
+        <button class="qr-type-btn" data-type="sms" aria-pressed="false">SMS</button>
+        <button class="qr-type-btn" data-type="tel" aria-pressed="false">Phone</button>
+      </div>
+
+      <!-- Text / URL -->
+      <div class="qr-pane" id="qr-pane-text">
+        <label class="qr-label" for="qr-text">Link or text</label>
+        <textarea id="qr-text" class="input qr-textarea" rows="3" spellcheck="false"
+          placeholder="https://example.com" aria-label="Link or text">https://tools.utiltrix.com</textarea>
+      </div>
+
+      <!-- Wi-Fi -->
+      <div class="qr-pane hidden" id="qr-pane-wifi">
+        <div class="qr-fields">
+          <div><label class="qr-label" for="qr-ssid">Network name (SSID)</label>
+            <input type="text" id="qr-ssid" class="input" placeholder="MyNetwork" aria-label="Network name" /></div>
+          <div><label class="qr-label" for="qr-pass">Password</label>
+            <input type="text" id="qr-pass" class="input" placeholder="password" aria-label="Wi-Fi password" /></div>
+          <div><label class="qr-label" for="qr-enc">Security</label>
+            <select id="qr-enc" class="input" aria-label="Security type">
+              <option value="WPA" selected>WPA / WPA2 / WPA3</option>
+              <option value="WEP">WEP</option>
+              <option value="nopass">None (open)</option>
+            </select></div>
+          <div class="qr-check-wrap">
+            <label class="qr-check"><input type="checkbox" id="qr-hidden" /><span>Hidden network</span></label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Email -->
+      <div class="qr-pane hidden" id="qr-pane-email">
+        <div class="qr-fields">
+          <div><label class="qr-label" for="qr-to">To</label>
+            <input type="email" id="qr-to" class="input" placeholder="hello@example.com" aria-label="Email address" /></div>
+          <div><label class="qr-label" for="qr-subj">Subject</label>
+            <input type="text" id="qr-subj" class="input" placeholder="Hello" aria-label="Email subject" /></div>
+        </div>
+        <label class="qr-label" for="qr-body" style="margin-top:1rem">Message</label>
+        <textarea id="qr-body" class="input qr-textarea" rows="3" placeholder="Message body…" aria-label="Email body"></textarea>
+      </div>
+
+      <!-- SMS -->
+      <div class="qr-pane hidden" id="qr-pane-sms">
+        <label class="qr-label" for="qr-sms-num">Phone number</label>
+        <input type="tel" id="qr-sms-num" class="input" placeholder="+44 7700 900000" aria-label="SMS number" />
+        <label class="qr-label" for="qr-sms-msg" style="margin-top:1rem">Message</label>
+        <textarea id="qr-sms-msg" class="input qr-textarea" rows="2" placeholder="Message…" aria-label="SMS message"></textarea>
+      </div>
+
+      <!-- Phone -->
+      <div class="qr-pane hidden" id="qr-pane-tel">
+        <label class="qr-label" for="qr-tel">Phone number</label>
+        <input type="tel" id="qr-tel" class="input" placeholder="+44 20 7946 0000" aria-label="Phone number" />
+      </div>
+
+      <div class="qr-settings">
+        <div><label class="qr-label" for="qr-ec">Error correction</label>
+          <select id="qr-ec" class="input" aria-label="Error correction level">
+            <option value="L">Low — 7% recoverable</option>
+            <option value="M" selected>Medium — 15% recoverable</option>
+            <option value="Q">Quartile — 25% recoverable</option>
+            <option value="H">High — 30% recoverable</option>
+          </select></div>
+        <div><label class="qr-label" for="qr-fg">Foreground</label>
+          <input type="color" id="qr-fg" class="input qr-color" value="#000000" aria-label="Foreground colour" /></div>
+        <div><label class="qr-label" for="qr-bg">Background</label>
+          <input type="color" id="qr-bg" class="input qr-color" value="#ffffff" aria-label="Background colour" /></div>
+      </div>
+
+      <p class="qr-warn hidden" id="qr-warn" role="status"></p>
+    </div>
+
+    <div class="calc-card qr-preview-card">
+      <div class="qr-preview" id="qr-preview"></div>
+      <p class="qr-info" id="qr-info">—</p>
+      <div class="calc-card-actions qr-dl">
+        <button class="btn btn-primary" id="qr-svg">Download SVG</button>
+        <button class="btn btn-secondary" id="qr-png">Download PNG</button>
+        <select id="qr-size" class="input qr-size" aria-label="PNG size">
+          <option value="512">512 px</option>
+          <option value="1024" selected>1024 px</option>
+          <option value="2048">2048 px</option>
+        </select>
+      </div>
+    </div>
+
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="qr-guide">
+    <h2 id="qr-guide">Making a QR Code That Actually Scans</h2>
+    <p>A QR code is a grid of black and white modules encoding your data twice over — once as the data itself and once as Reed-Solomon error correction, which is why a code still works when part of it is damaged or obscured. Everything on this page is generated locally, so the code points directly at your content with no redirect in between.</p>
+
+    <h3>Static vs Dynamic Codes</h3>
+    <p>This tool makes <strong>static</strong> QR codes: your URL is encoded in the pattern itself. Many commercial services make <strong>dynamic</strong> codes, which encode a short link on their domain that redirects to your destination. Dynamic codes let you edit the target and collect scan analytics, but they also mean your code stops working if that company shuts down, changes its pricing, or your subscription lapses. For a poster, a product label, or anything printed to last, static is the safer choice.</p>
+
+    <h3>Error Correction Levels</h3>
+    <table>
+      <thead><tr><th>Level</th><th>Recovers</th><th>Size cost</th><th>Use for</th></tr></thead>
+      <tbody>
+        <tr><td>L — Low</td><td>~7%</td><td>Smallest</td><td>Clean screens, short links</td></tr>
+        <tr><td>M — Medium</td><td>~15%</td><td>+10%</td><td>General use, the sensible default</td></tr>
+        <tr><td>Q — Quartile</td><td>~25%</td><td>+25%</td><td>Printed labels, busy environments</td></tr>
+        <tr><td>H — High</td><td>~30%</td><td>+40%</td><td>Packaging, outdoors, logo overlays</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Rules for Printing</h3>
+    <ul>
+      <li><strong>Keep the quiet zone.</strong> The blank margin of four modules around the code is part of the specification — scanners need it to find the edges.</li>
+      <li><strong>Mind the size.</strong> Aim for the code to be at least one tenth of the distance it will be scanned from. For a poster read at two metres, that is 20 cm square.</li>
+      <li><strong>Dark on light, always.</strong> Inverted codes fail on many readers. Keep strong contrast between the two colours.</li>
+      <li><strong>Avoid glossy or curved surfaces</strong> where glare and distortion stop the camera from resolving the grid.</li>
+      <li><strong>Test before you print.</strong> Scan with more than one phone, at the real size, under the real lighting.</li>
+    </ul>
+
+    <h3>Shorter Data Makes a Better Code</h3>
+    <p>The more characters you encode, the more modules the grid needs, and the finer each module becomes at a fixed print size. A short URL produces a sparse, chunky code that scans instantly from a distance; a long one with tracking parameters produces a dense grid that struggles. Trim your URLs before generating, and prefer <code>example.com/sale</code> over a hundred-character analytics link.</p>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/office-design/test-print-page/">Test Print Page</a> — check your printer before a QR code print run.</li>
+      <li><a href="/developer/base64-encoder/">Base64 Encoder / Decoder</a> — embed small images as data URIs.</li>
+      <li><a href="/developer/password-generator/">Password Generator</a> — create the Wi-Fi password you are about to share.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<style>
+  .qr-types { display: flex; flex-wrap: wrap; gap: .375rem; background: var(--color-bg-secondary);
+    padding: .3125rem; border-radius: var(--radius-lg); margin-bottom: 1.25rem; }
+  .qr-type-btn { flex: 1; min-width: 6rem; padding: .5rem .75rem; border: none; background: transparent;
+    color: var(--color-text-muted); font-size: var(--text-sm); font-weight: 600;
+    border-radius: calc(var(--radius-lg) - 3px); cursor: pointer; transition: background .15s, color .15s; }
+  .qr-type-btn.active { background: var(--color-bg-card); color: var(--color-primary); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+  .qr-label { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--color-text); margin-bottom: .4375rem; }
+  .qr-textarea { width: 100%; font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-sm); line-height: 1.6; resize: vertical; }
+  .qr-fields { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+  @media (min-width: 560px) { .qr-fields { grid-template-columns: repeat(2, 1fr); } }
+  .qr-check-wrap { display: flex; align-items: flex-end; }
+  .qr-check { display: flex; align-items: center; gap: .5rem; font-size: var(--text-sm);
+    color: var(--color-text); cursor: pointer; padding-bottom: .625rem; }
+  .qr-check input { width: 1rem; height: 1rem; accent-color: var(--color-primary); cursor: pointer; }
+
+  .qr-settings { display: grid; grid-template-columns: 1fr; gap: 1rem;
+    margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--color-border); }
+  @media (min-width: 560px) { .qr-settings { grid-template-columns: 2fr 1fr 1fr; } }
+  .qr-color { height: 2.75rem; padding: .25rem; cursor: pointer; }
+
+  .qr-warn { margin-top: 1rem; padding: .75rem 1rem; border-radius: var(--radius-lg);
+    font-size: var(--text-sm); border: 1.5px solid #FCD34D; background: #FEF3C7; color: #92400E; }
+  [data-theme="dark"] .qr-warn { background: #451A03; border-color: #78350F; color: #FDE68A; }
+
+  .qr-preview-card { display: flex; flex-direction: column; align-items: center; }
+  .qr-preview { width: 100%; max-width: 20rem; }
+  .qr-preview svg { width: 100%; height: auto; display: block; border-radius: var(--radius-lg); }
+  .qr-info { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 1rem; text-align: center; }
+  .qr-dl { justify-content: center; align-items: center; }
+  .qr-size { width: auto; }
+</style>
+
+<script>
+  // ═══════════════════════════════════════════════════════════════
+  //  QR Code encoder (ISO/IEC 18004), byte mode, versions 1–40.
+  //  Written from the specification — no dependencies.
+  // ═══════════════════════════════════════════════════════════════
+
+  type Ecl = 'L' | 'M' | 'Q' | 'H';
+  const ECL_INDEX: Record<Ecl, number> = { L: 0, M: 1, Q: 2, H: 3 };
+  // Format-info bit patterns differ from the table ordering above.
+  const ECL_FORMAT: Record<Ecl, number> = { L: 1, M: 0, Q: 3, H: 2 };
+
+  // Index 0 is unused so the arrays can be indexed directly by version.
+  const ECC_PER_BLOCK: number[][] = [
+    [-1, 7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],
+    [-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28],
+    [-1,13,22,18,26,18,24,18,22,20,24,28,26,24,20,30,24,28,28,26,30,28,30,30,30,30,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],
+    [-1,17,28,22,16,22,28,26,26,24,28,24,28,22,24,24,30,28,28,26,28,30,24,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30],
+  ];
+  const NUM_BLOCKS: number[][] = [
+    [-1,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25],
+    [-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49],
+    [-1,1,1,2,2,4,4,6,6,8,8,8,10,12,16,12,17,16,18,21,20,23,23,25,27,29,34,34,35,38,40,43,45,48,51,53,56,59,62,65,68],
+    [-1,1,1,2,4,4,4,5,6,8,8,11,11,16,16,18,16,19,21,25,25,25,34,30,32,35,37,40,42,45,48,51,54,57,60,63,66,70,74,77,81],
+  ];
+
+  /** Total data + error-correction bits available in a version, excluding function patterns. */
+  function rawDataModules(ver: number): number {
+    let r = (16 * ver + 128) * ver + 64;
+    if (ver >= 2) {
+      const numAlign = Math.floor(ver / 7) + 2;
+      r -= (25 * numAlign - 10) * numAlign - 55;
+      if (ver >= 7) r -= 36;
+    }
+    return r;
+  }
+
+  const dataCodewords = (ver: number, ecl: Ecl) =>
+    Math.floor(rawDataModules(ver) / 8)
+    - ECC_PER_BLOCK[ECL_INDEX[ecl]][ver] * NUM_BLOCKS[ECL_INDEX[ecl]][ver];
+
+  // ── GF(256) arithmetic, primitive polynomial 0x11D ──
+  function gfMul(x: number, y: number): number {
+    let z = 0;
+    for (let i = 7; i >= 0; i--) {
+      z = (z << 1) ^ ((z >>> 7) * 0x11D);
+      z ^= ((y >>> i) & 1) * x;
+    }
+    return z & 0xFF;
+  }
+
+  function rsDivisor(degree: number): Uint8Array {
+    const result = new Uint8Array(degree);
+    result[degree - 1] = 1;
+    let root = 1;
+    for (let i = 0; i < degree; i++) {
+      for (let j = 0; j < degree; j++) {
+        result[j] = gfMul(result[j], root);
+        if (j + 1 < degree) result[j] ^= result[j + 1];
+      }
+      root = gfMul(root, 0x02);
+    }
+    return result;
+  }
+
+  function rsRemainder(data: Uint8Array, divisor: Uint8Array): Uint8Array {
+    const result = new Uint8Array(divisor.length);
+    for (const b of data) {
+      const factor = b ^ result[0];
+      result.copyWithin(0, 1);
+      result[result.length - 1] = 0;
+      for (let i = 0; i < result.length; i++) result[i] ^= gfMul(divisor[i], factor);
+    }
+    return result;
+  }
+
+  function alignPositions(ver: number): number[] {
+    if (ver === 1) return [];
+    const n = Math.floor(ver / 7) + 2;
+    const step = ver === 32 ? 26 : Math.ceil((ver * 4 + 4) / (n * 2 - 2)) * 2;
+    const res = [6];
+    for (let pos = ver * 4 + 10; res.length < n; pos -= step) res.splice(1, 0, pos);
+    return res;
+  }
+
+  class QR {
+    size: number;
+    mode = 'byte';
+    modules: boolean[][];
+    isFunc: boolean[][];
+
+    constructor(public ver: number, public ecl: Ecl, codewords: Uint8Array) {
+      this.size = ver * 4 + 17;
+      this.modules = Array.from({ length: this.size }, () => new Array(this.size).fill(false));
+      this.isFunc = Array.from({ length: this.size }, () => new Array(this.size).fill(false));
+
+      this.drawFunctionPatterns();
+      this.drawCodewords(codewords);
+
+      // Try all 8 masks, keep the one with the lowest penalty (spec §7.8.3)
+      let bestMask = 0, bestPenalty = Infinity;
+      for (let m = 0; m < 8; m++) {
+        this.applyMask(m);
+        this.drawFormatBits(m);
+        const p = this.penalty();
+        if (p < bestPenalty) { bestPenalty = p; bestMask = m; }
+        this.applyMask(m); // XOR again to undo
+      }
+      this.applyMask(bestMask);
+      this.drawFormatBits(bestMask);
+    }
+
+    private set(x: number, y: number, dark: boolean, fn = true) {
+      this.modules[y][x] = dark;
+      if (fn) this.isFunc[y][x] = true;
+    }
+
+    private drawFunctionPatterns() {
+      const n = this.size;
+      // Timing patterns
+      for (let i = 0; i < n; i++) {
+        this.set(6, i, i % 2 === 0);
+        this.set(i, 6, i % 2 === 0);
+      }
+      // Finder patterns with their separators
+      for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]]) {
+        for (let dy = -4; dy <= 4; dy++) {
+          for (let dx = -4; dx <= 4; dx++) {
+            const dist = Math.max(Math.abs(dx), Math.abs(dy));
+            const x = cx + dx, y = cy + dy;
+            if (x >= 0 && x < n && y >= 0 && y < n) this.set(x, y, dist !== 2 && dist !== 4);
+          }
+        }
+      }
+      // Alignment patterns, skipping those that collide with finders
+      const pos = alignPositions(this.ver);
+      const last = pos.length - 1;
+      for (let i = 0; i <= last; i++) {
+        for (let j = 0; j <= last; j++) {
+          if ((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0)) continue;
+          for (let dy = -2; dy <= 2; dy++) {
+            for (let dx = -2; dx <= 2; dx++) {
+              this.set(pos[j] + dx, pos[i] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+            }
+          }
+        }
+      }
+      // Reserve the format areas (real bits written later) and the dark module
+      this.drawFormatBits(0);
+      this.drawVersionBits();
+    }
+
+    private drawFormatBits(mask: number) {
+      const data = (ECL_FORMAT[this.ecl] << 3) | mask;
+      let rem = data;
+      for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+      const bits = ((data << 10) | rem) ^ 0x5412;
+      const n = this.size;
+
+      const bit = (i: number) => ((bits >>> i) & 1) !== 0;
+      // Top-left copy
+      for (let i = 0; i <= 5; i++) this.set(8, i, bit(i));
+      this.set(8, 7, bit(6));
+      this.set(8, 8, bit(7));
+      this.set(7, 8, bit(8));
+      for (let i = 9; i < 15; i++) this.set(14 - i, 8, bit(i));
+      // Second copy, split across the other two corners
+      for (let i = 0; i < 8; i++) this.set(n - 1 - i, 8, bit(i));
+      for (let i = 8; i < 15; i++) this.set(8, n - 15 + i, bit(i));
+      this.set(8, n - 8, true); // always-dark module
+    }
+
+    private drawVersionBits() {
+      if (this.ver < 7) return;
+      let rem = this.ver;
+      for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+      const bits = (this.ver << 12) | rem;
+      for (let i = 0; i < 18; i++) {
+        const dark = ((bits >>> i) & 1) !== 0;
+        const a = this.size - 11 + (i % 3), b = Math.floor(i / 3);
+        this.set(a, b, dark);
+        this.set(b, a, dark);
+      }
+    }
+
+    private drawCodewords(data: Uint8Array) {
+      let i = 0; // bit index
+      // Zigzag upward/downward in column pairs, right to left
+      for (let right = this.size - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5; // column 6 is the vertical timing pattern
+        for (let vert = 0; vert < this.size; vert++) {
+          for (let j = 0; j < 2; j++) {
+            const x = right - j;
+            const upward = ((right + 1) & 2) === 0;
+            const y = upward ? this.size - 1 - vert : vert;
+            if (!this.isFunc[y][x] && i < data.length * 8) {
+              this.modules[y][x] = ((data[i >>> 3] >>> (7 - (i & 7))) & 1) !== 0;
+              i++;
+            }
+            // Remaining positions stay light, per the specification
+          }
+        }
+      }
+    }
+
+    private applyMask(mask: number) {
+      for (let y = 0; y < this.size; y++) {
+        for (let x = 0; x < this.size; x++) {
+          if (this.isFunc[y][x]) continue;
+          let invert = false;
+          switch (mask) {
+            case 0: invert = (x + y) % 2 === 0; break;
+            case 1: invert = y % 2 === 0; break;
+            case 2: invert = x % 3 === 0; break;
+            case 3: invert = (x + y) % 3 === 0; break;
+            case 4: invert = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; break;
+            case 5: invert = ((x * y) % 2) + ((x * y) % 3) === 0; break;
+            case 6: invert = (((x * y) % 2) + ((x * y) % 3)) % 2 === 0; break;
+            case 7: invert = (((x + y) % 2) + ((x * y) % 3)) % 2 === 0; break;
+          }
+          if (invert) this.modules[y][x] = !this.modules[y][x];
+        }
+      }
+    }
+
+    private penalty(): number {
+      const n = this.size, m = this.modules;
+      let p = 0;
+
+      // Rule 1 — runs of five or more identical modules
+      const runScore = (run: number) => (run >= 5 ? run - 2 : 0);
+      for (let y = 0; y < n; y++) {
+        let run = 1;
+        for (let x = 1; x < n; x++) {
+          if (m[y][x] === m[y][x - 1]) run++;
+          else { p += runScore(run); run = 1; }
+        }
+        p += runScore(run);
+      }
+      for (let x = 0; x < n; x++) {
+        let run = 1;
+        for (let y = 1; y < n; y++) {
+          if (m[y][x] === m[y - 1][x]) run++;
+          else { p += runScore(run); run = 1; }
+        }
+        p += runScore(run);
+      }
+
+      // Rule 2 — 2x2 blocks of one colour
+      for (let y = 0; y < n - 1; y++) {
+        for (let x = 0; x < n - 1; x++) {
+          if (m[y][x] === m[y][x + 1] && m[y][x] === m[y + 1][x] && m[y][x] === m[y + 1][x + 1]) p += 3;
+        }
+      }
+
+      // Rule 3 — finder-like 1:1:3:1:1 patterns with four light modules beside them
+      const pat = [true, false, true, true, true, false, true];
+      const matches = (get: (i: number) => boolean, i: number, len: number) => {
+        for (let k = 0; k < 7; k++) if (get(i + k) !== pat[k]) return false;
+        const before = () => { for (let k = 1; k <= 4; k++) if (i - k < 0 || get(i - k)) return false; return true; };
+        const after = () => { for (let k = 0; k < 4; k++) if (i + 7 + k >= len || get(i + 7 + k)) return false; return true; };
+        return before() || after();
+      };
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x + 7 <= n; x++) if (matches((i) => m[y][i], x, n)) p += 40;
+      }
+      for (let x = 0; x < n; x++) {
+        for (let y = 0; y + 7 <= n; y++) if (matches((i) => m[i][x], y, n)) p += 40;
+      }
+
+      // Rule 4 — deviation of dark-module proportion from 50%
+      let dark = 0;
+      for (const row of m) for (const c of row) if (c) dark++;
+      const total = n * n;
+      const k = Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1;
+      p += Math.max(0, k) * 10;
+
+      return p;
+    }
+  }
+
+  /** Build the interleaved data+ECC codeword stream for a version/level. */
+  function buildCodewords(data: Uint8Array, ver: number, ecl: Ecl): Uint8Array {
+    const numBlocks = NUM_BLOCKS[ECL_INDEX[ecl]][ver];
+    const eccLen = ECC_PER_BLOCK[ECL_INDEX[ecl]][ver];
+    const rawCw = Math.floor(rawDataModules(ver) / 8);
+    const numShort = numBlocks - (rawCw % numBlocks);
+    const shortLen = Math.floor(rawCw / numBlocks);
+
+    const divisor = rsDivisor(eccLen);
+    const blocks: Uint8Array[] = [];
+    const eccs: Uint8Array[] = [];
+
+    let off = 0;
+    for (let i = 0; i < numBlocks; i++) {
+      const len = shortLen - eccLen + (i < numShort ? 0 : 1);
+      const blk = data.subarray(off, off + len);
+      off += len;
+      blocks.push(blk);
+      eccs.push(rsRemainder(blk, divisor));
+    }
+
+    const out = new Uint8Array(rawCw);
+    let k = 0;
+    const maxLen = shortLen - eccLen + 1;
+    for (let i = 0; i < maxLen; i++) {
+      for (let b = 0; b < numBlocks; b++) {
+        // Short blocks have no codeword at the final data position
+        if (i < blocks[b].length) out[k++] = blocks[b][i];
+      }
+    }
+    for (let i = 0; i < eccLen; i++) {
+      for (let b = 0; b < numBlocks; b++) out[k++] = eccs[b][i];
+    }
+    return out;
+  }
+
+  // Numeric and alphanumeric modes pack far more densely than byte mode, so
+  // picking the narrowest mode the content allows yields a smaller, more
+  // scannable code (e.g. 50 digits fits version 2 instead of version 3).
+  const ALNUM = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+  type Mode = 'numeric' | 'alnum' | 'byte';
+  const MODE_BITS: Record<Mode, number> = { numeric: 1, alnum: 2, byte: 4 };
+
+  function pickMode(text: string): Mode {
+    if (/^[0-9]+$/.test(text)) return 'numeric';
+    for (const ch of text) if (!ALNUM.includes(ch)) return 'byte';
+    return 'alnum';
+  }
+
+  /** Character-count indicator width, which widens at versions 10 and 27. */
+  function ccBits(mode: Mode, ver: number): number {
+    if (mode === 'numeric') return ver <= 9 ? 10 : ver <= 26 ? 12 : 14;
+    if (mode === 'alnum') return ver <= 9 ? 9 : ver <= 26 ? 11 : 13;
+    return ver <= 9 ? 8 : 16;
+  }
+
+  function payloadBits(mode: Mode, text: string, bytes: Uint8Array): number {
+    if (mode === 'numeric') {
+      const r = text.length % 3;
+      return 10 * Math.floor(text.length / 3) + (r === 1 ? 4 : r === 2 ? 7 : 0);
+    }
+    if (mode === 'alnum') return 11 * Math.floor(text.length / 2) + (text.length % 2 ? 6 : 0);
+    return bytes.length * 8;
+  }
+
+  function encode(text: string, ecl: Ecl): QR {
+    const bytes = new TextEncoder().encode(text);
+    const mode = pickMode(text);
+    const bodyBits = payloadBits(mode, text, bytes);
+
+    let ver = 1;
+    for (; ver <= 40; ver++) {
+      if (4 + ccBits(mode, ver) + bodyBits <= dataCodewords(ver, ecl) * 8) break;
+    }
+    if (ver > 40) throw new Error('Too much data for a QR code — shorten the text or lower the error correction level.');
+
+    const cap = dataCodewords(ver, ecl);
+
+    const bits: number[] = [];
+    const push = (val: number, len: number) => {
+      for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+    };
+
+    push(MODE_BITS[mode], 4);
+    push(mode === 'byte' ? bytes.length : text.length, ccBits(mode, ver));
+
+    if (mode === 'numeric') {
+      // Groups of three digits become 10 bits; a 2- or 1-digit tail takes 7 or 4.
+      for (let i = 0; i < text.length; i += 3) {
+        const chunk = text.slice(i, i + 3);
+        push(parseInt(chunk, 10), chunk.length * 3 + 1);
+      }
+    } else if (mode === 'alnum') {
+      // Pairs become 11 bits as c1*45 + c2; a lone trailing character takes 6.
+      for (let i = 0; i < text.length; i += 2) {
+        if (i + 1 < text.length) push(ALNUM.indexOf(text[i]) * 45 + ALNUM.indexOf(text[i + 1]), 11);
+        else push(ALNUM.indexOf(text[i]), 6);
+      }
+    } else {
+      for (const b of bytes) push(b, 8);
+    }
+
+    // Terminator, byte alignment, then alternating pad codewords
+    push(0, Math.min(4, cap * 8 - bits.length));
+    while (bits.length % 8 !== 0) bits.push(0);
+
+    const dataCw = new Uint8Array(cap);
+    for (let i = 0; i < bits.length; i++) dataCw[i >>> 3] |= bits[i] << (7 - (i & 7));
+    for (let i = bits.length / 8, pad = 0xEC; i < cap; i++, pad ^= 0xEC ^ 0x11) dataCw[i] = pad;
+
+    const qr = new QR(ver, ecl, buildCodewords(dataCw, ver, ecl));
+    qr.mode = mode;
+    return qr;
+  }
+
+  // ── Rendering ────────────────────────────────────────────────
+  const QUIET = 4;
+
+  function toSvg(qr: QR, fg: string, bg: string): string {
+    const dim = qr.size + QUIET * 2;
+    const parts: string[] = [];
+    for (let y = 0; y < qr.size; y++) {
+      for (let x = 0; x < qr.size; x++) {
+        if (qr.modules[y][x]) parts.push(`M${x + QUIET},${y + QUIET}h1v1h-1z`);
+      }
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" shape-rendering="crispEdges">` +
+      `<rect width="${dim}" height="${dim}" fill="${bg}"/>` +
+      `<path d="${parts.join('')}" fill="${fg}"/></svg>`;
+  }
+
+  // ── UI ───────────────────────────────────────────────────────
+  const $ = (id: string) => document.getElementById(id)!;
+  let type = 'text';
+  let currentSvg = '';
+
+  /** Escape \ ; , : " as required by the WIFI: URI scheme. */
+  const wifiEsc = (s: string) => s.replace(/([\\;,:"])/g, '\\$1');
+
+  function payload(): string {
+    const val = (id: string) => ($(id) as HTMLInputElement | HTMLTextAreaElement).value;
+    switch (type) {
+      case 'wifi': {
+        const enc = ($('qr-enc') as HTMLSelectElement).value;
+        const hidden = ($('qr-hidden') as HTMLInputElement).checked;
+        return `WIFI:T:${enc};S:${wifiEsc(val('qr-ssid'))};` +
+          (enc === 'nopass' ? '' : `P:${wifiEsc(val('qr-pass'))};`) +
+          (hidden ? 'H:true;' : '') + ';';
+      }
+      case 'email': {
+        const q = new URLSearchParams();
+        if (val('qr-subj')) q.set('subject', val('qr-subj'));
+        if (val('qr-body')) q.set('body', val('qr-body'));
+        const qs = q.toString();
+        return `mailto:${val('qr-to')}${qs ? '?' + qs : ''}`;
+      }
+      case 'sms': {
+        const msg = val('qr-sms-msg');
+        return `SMSTO:${val('qr-sms-num').replace(/\s+/g, '')}${msg ? ':' + msg : ''}`;
+      }
+      case 'tel':
+        return `tel:${val('qr-tel').replace(/\s+/g, '')}`;
+      default:
+        return val('qr-text');
+    }
+  }
+
+  /** Relative luminance, for the contrast check. */
+  function lum(hex: string): number {
+    const n = parseInt(hex.slice(1), 16);
+    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+
+  function render() {
+    const text = payload();
+    const warn = $('qr-warn');
+    const preview = $('qr-preview');
+
+    if (!text.trim() || text === 'WIFI:T:WPA;S:;;' || text === 'tel:' || text === 'mailto:' || text === 'SMSTO:') {
+      preview.innerHTML = '';
+      $('qr-info').textContent = 'Enter some content to generate a QR code.';
+      warn.classList.add('hidden');
+      currentSvg = '';
+      return;
+    }
+
+    const ecl = ($('qr-ec') as HTMLSelectElement).value as Ecl;
+    const fg = ($('qr-fg') as HTMLInputElement).value;
+    const bg = ($('qr-bg') as HTMLInputElement).value;
+
+    let qr: QR;
+    try { qr = encode(text, ecl); }
+    catch (e) {
+      preview.innerHTML = '';
+      $('qr-info').textContent = e instanceof Error ? e.message : 'Could not encode that content.';
+      currentSvg = '';
+      return;
+    }
+
+    currentSvg = toSvg(qr, fg, bg);
+    preview.innerHTML = currentSvg;
+
+    const bytes = new TextEncoder().encode(text).length;
+    $('qr-info').textContent =
+      `Version ${qr.ver} · ${qr.size}×${qr.size} modules · ${bytes} byte${bytes === 1 ? '' : 's'} · ` +
+      `${qr.mode} mode · level ${ecl}`;
+
+    // Contrast check — scanners need dark modules on a light background
+    const l1 = lum(fg), l2 = lum(bg);
+    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    if (l1 > l2) {
+      warn.textContent = 'The foreground is lighter than the background. Inverted QR codes fail on many scanners — swap the colours.';
+      warn.classList.remove('hidden');
+    } else if (ratio < 4) {
+      warn.textContent = `Contrast ratio is only ${ratio.toFixed(1)}:1. Aim for at least 4:1 so scanners can read the code reliably.`;
+      warn.classList.remove('hidden');
+    } else {
+      warn.classList.add('hidden');
+    }
+  }
+
+  function download(href: string, name: string) {
+    const a = document.createElement('a');
+    a.href = href; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  $('qr-svg').addEventListener('click', () => {
+    if (!currentSvg) return;
+    const url = URL.createObjectURL(new Blob([currentSvg], { type: 'image/svg+xml' }));
+    download(url, 'qr-code.svg');
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  $('qr-png').addEventListener('click', () => {
+    if (!currentSvg) return;
+    const size = Number(($('qr-size') as HTMLSelectElement).value);
+    const img = new Image();
+    const url = URL.createObjectURL(new Blob([currentSvg], { type: 'image/svg+xml' }));
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d')!;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const purl = URL.createObjectURL(blob);
+        download(purl, 'qr-code.png');
+        setTimeout(() => URL.revokeObjectURL(purl), 1000);
+      }, 'image/png');
+    };
+    img.src = url;
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.qr-type-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      type = btn.dataset.type!;
+      document.querySelectorAll<HTMLButtonElement>('.qr-type-btn').forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      ['text', 'wifi', 'email', 'sms', 'tel'].forEach((t) =>
+        $(`qr-pane-${t}`).classList.toggle('hidden', t !== type));
+      render();
+    });
+  });
+
+  ['qr-text','qr-ssid','qr-pass','qr-enc','qr-hidden','qr-to','qr-subj','qr-body',
+   'qr-sms-num','qr-sms-msg','qr-tel','qr-ec','qr-fg','qr-bg'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', render);
+    el.addEventListener('change', render);
+  });
+
+  render();
+</script>

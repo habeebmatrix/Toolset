@@ -1,0 +1,439 @@
+---
+import ToolLayout from '../../../layouts/ToolLayout.astro';
+import { tools } from '../../../data/tools';
+
+const tool = tools.find((t) => t.slug === 'password-generator')!;
+
+const faqs = [
+  {
+    q: 'Are these passwords really random?',
+    a: 'Yes. They come from the Web Crypto API\'s crypto.getRandomValues(), which is a cryptographically secure random number generator seeded by your operating system. The tool also uses rejection sampling rather than a simple modulo, so every character in the chosen set is exactly equally likely — a subtle bias that many generators get wrong.',
+  },
+  {
+    q: 'Is the password sent to a server?',
+    a: 'No. Generation happens entirely in your browser and nothing is transmitted, logged, or stored. You can disconnect from the internet and the tool still works. Nothing is kept after you close the tab, so copy the password into your manager before leaving.',
+  },
+  {
+    q: 'What does the entropy figure mean?',
+    a: 'Entropy measures how many guesses an attacker needs, expressed in bits. Each extra bit doubles the work. It is calculated as length × log₂(size of character set). Below 50 bits is weak, 60–80 bits is reasonable for most accounts, and above 100 bits is effectively unbreakable with current technology.',
+  },
+  {
+    q: 'Which is better — a random password or a passphrase?',
+    a: 'For anything stored in a password manager, use a long random password: it packs more entropy into fewer characters. Use a passphrase for the handful of secrets you must type or remember — your device login, your password manager\'s master password, or a disk encryption key. A six-word passphrase is both memorable and strong.',
+  },
+  {
+    q: 'How long should my password be?',
+    a: 'With a full mixed character set, 16 characters gives around 105 bits of entropy, which is far beyond brute-force reach. Twenty or more is sensible for high-value accounts. Length matters far more than symbol substitutions: "Tr0ub4dor&3" is much weaker than a longer, genuinely random string.',
+  },
+  {
+    q: 'Why would I exclude ambiguous characters?',
+    a: 'Characters like 0/O, 1/l/I, and 5/S are easy to confuse when a password is read aloud, written down, or typed from a printed sheet. Excluding them slightly reduces entropy per character, so the tool recalculates the strength figure to reflect the smaller set honestly rather than overstating it.',
+  },
+  {
+    q: 'Should I change my passwords regularly?',
+    a: 'Modern guidance from NIST and the UK NCSC says no. Forced rotation pushes people toward predictable variations like Spring2026! then Summer2026!. Use a long unique password per site, store it in a password manager, enable two-factor authentication, and change it only when you suspect a breach.',
+  },
+];
+---
+
+<ToolLayout
+  tool={tool}
+  faqs={faqs}
+  seoTitle="Password Generator — Strong Random Passwords"
+  seoDescription="Generate strong random passwords and memorable passphrases in your browser. Real entropy strength, adjustable length and character sets. Nothing is uploaded."
+  alsoKnownAs={['Random password generator', 'Strong password creator', 'Passphrase generator', 'Secure password maker']}
+>
+  <div class="calc-cards" role="region" aria-label="Password generator">
+
+    <div class="calc-card">
+      <div class="pw-mode" role="group" aria-label="Password type">
+        <button class="pw-mode-btn active" id="pw-mode-random" aria-pressed="true">Random password</button>
+        <button class="pw-mode-btn" id="pw-mode-phrase" aria-pressed="false">Memorable passphrase</button>
+      </div>
+
+      <div class="pw-output-wrap">
+        <output class="pw-output" id="pw-output" aria-live="polite">—</output>
+        <div class="pw-output-btns">
+          <button class="btn btn-secondary pw-icon-btn" id="pw-regen" aria-label="Generate a new password" title="Generate again">↻</button>
+          <button class="btn btn-primary pw-icon-btn" id="pw-copy">Copy</button>
+        </div>
+      </div>
+
+      <div class="pw-meter" aria-hidden="true"><div class="pw-meter-fill" id="pw-meter-fill"></div></div>
+      <p class="pw-strength" id="pw-strength">—</p>
+
+      <!-- Random password options -->
+      <div id="pw-opts-random">
+        <label class="pw-label" for="pw-length">
+          Length <span class="pw-length-val" id="pw-length-val">20</span>
+        </label>
+        <input type="range" id="pw-length" class="pw-slider" min="8" max="64" step="1" value="20" aria-label="Password length" />
+        <div class="pw-range-labels"><span>8</span><span>64</span></div>
+
+        <div class="pw-checks">
+          <label class="pw-check"><input type="checkbox" id="pw-upper" checked /><span>Uppercase <code>A–Z</code></span></label>
+          <label class="pw-check"><input type="checkbox" id="pw-lower" checked /><span>Lowercase <code>a–z</code></span></label>
+          <label class="pw-check"><input type="checkbox" id="pw-digits" checked /><span>Digits <code>0–9</code></span></label>
+          <label class="pw-check"><input type="checkbox" id="pw-symbols" checked /><span>Symbols <code>!@#$…</code></span></label>
+          <label class="pw-check"><input type="checkbox" id="pw-ambiguous" /><span>Exclude ambiguous <code>0O1lI5S</code></span></label>
+        </div>
+      </div>
+
+      <!-- Passphrase options -->
+      <div id="pw-opts-phrase" class="hidden">
+        <label class="pw-label" for="pw-words">
+          Words <span class="pw-length-val" id="pw-words-val">6</span>
+        </label>
+        <input type="range" id="pw-words" class="pw-slider" min="3" max="12" step="1" value="6" aria-label="Number of words" />
+        <div class="pw-range-labels"><span>3</span><span>12</span></div>
+
+        <div class="pw-checks">
+          <label class="pw-check"><span>Separator</span>
+            <select id="pw-sep" class="input pw-select" aria-label="Word separator">
+              <option value="-">hyphen -</option>
+              <option value=".">dot .</option>
+              <option value="_">underscore _</option>
+              <option value=" ">space</option>
+            </select>
+          </label>
+          <label class="pw-check"><input type="checkbox" id="pw-cap" checked /><span>Capitalise each word</span></label>
+          <label class="pw-check"><input type="checkbox" id="pw-num" checked /><span>Append a random number</span></label>
+        </div>
+      </div>
+
+      <p class="pw-privacy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        Generated in your browser with the Web Crypto API. Never sent anywhere, never stored.
+      </p>
+    </div>
+
+    <div class="calc-card">
+      <p class="calc-card-title">Generate several at once</p>
+      <div class="pw-bulk-head">
+        <label class="pw-check"><span>How many</span>
+          <select id="pw-count" class="input pw-select" aria-label="How many passwords">
+            <option>5</option><option selected>10</option><option>25</option><option>50</option>
+          </select>
+        </label>
+        <button class="btn btn-secondary" id="pw-bulk">Generate list</button>
+        <button class="btn btn-secondary" id="pw-copy-all">Copy all</button>
+      </div>
+      <textarea id="pw-bulk-out" class="input pw-bulk-out" rows="6" readonly spellcheck="false" aria-label="Generated passwords"></textarea>
+    </div>
+
+  </div>
+
+  <section class="mt-8 prose" aria-labelledby="pw-guide">
+    <h2 id="pw-guide">What Actually Makes a Password Strong</h2>
+    <p>A strong password is one an attacker cannot guess, and guessing is a numbers game. The only thing that matters is how many possibilities they must work through — which comes from <strong>length</strong> and <strong>unpredictability</strong>, not from clever-looking substitutions. Replacing <code>a</code> with <code>@</code> adds almost nothing, because every cracking tool tries those substitutions first.</p>
+
+    <h3>Entropy in Practice</h3>
+    <p>Entropy is measured in bits, and each extra bit doubles the attacker's work. The formula is <code>length × log₂(character set size)</code>.</p>
+    <table>
+      <thead><tr><th>Entropy</th><th>Verdict</th><th>Roughly equivalent to</th></tr></thead>
+      <tbody>
+        <tr><td>&lt; 40 bits</td><td>Very weak</td><td>Cracked in seconds</td></tr>
+        <tr><td>40–59 bits</td><td>Weak</td><td>Hours to days for a determined attacker</td></tr>
+        <tr><td>60–79 bits</td><td>Reasonable</td><td>Fine for ordinary accounts</td></tr>
+        <tr><td>80–99 bits</td><td>Strong</td><td>Out of reach of realistic attacks</td></tr>
+        <tr><td>100+ bits</td><td>Excellent</td><td>Not brute-forceable with known technology</td></tr>
+      </tbody>
+    </table>
+    <p>A 20-character password drawn from all four character sets gives roughly 131 bits. A six-word passphrase from this tool's 2,000-word list gives about 66 bits — weaker on paper, but you can actually remember it, which is the point.</p>
+
+    <h3>Why Crack-Time Estimates Are Only a Guide</h3>
+    <p>The figure shown above assumes an offline attack at about 100 billion guesses per second, which is realistic for a leaked database of fast unsalted hashes. A well-designed site using bcrypt or Argon2 is many orders of magnitude slower to attack, and an online login form with rate limiting is slower still. Treat the number as a worst case, not a prediction.</p>
+
+    <h3>Random Password or Passphrase?</h3>
+    <ul>
+      <li><strong>Random password</strong> — maximum strength per character. Ideal for the hundreds of site logins your password manager fills in for you, since you never type them.</li>
+      <li><strong>Passphrase</strong> — several unrelated words joined together. Far easier to type on a phone or a TV remote, and easy to memorise. Use it for the few secrets that unlock everything else.</li>
+    </ul>
+
+    <h3>Habits That Matter More Than the Password Itself</h3>
+    <ul>
+      <li><strong>Never reuse.</strong> One breached site should not compromise the others. This is the single most important rule.</li>
+      <li><strong>Use a password manager.</strong> It is the only practical way to keep a unique strong password per site.</li>
+      <li><strong>Turn on two-factor authentication.</strong> It protects you even if the password leaks.</li>
+      <li><strong>Do not rotate on a schedule.</strong> NIST and the NCSC both advise against it — change only on suspicion of compromise.</li>
+    </ul>
+
+    <h3>Related Tools</h3>
+    <ul>
+      <li><a href="/developer/hash-generator/">Hash Generator</a> — see how passwords are stored as hashes.</li>
+      <li><a href="/developer/jwt-decoder/">JWT Decoder</a> — inspect the tokens issued after you log in.</li>
+      <li><a href="/developer/base64-encoder/">Base64 Encoder / Decoder</a> — a reminder that encoding is not encryption.</li>
+    </ul>
+  </section>
+</ToolLayout>
+
+<style>
+  .pw-mode {
+    display: flex; flex-wrap: wrap; gap: .375rem;
+    background: var(--color-bg-secondary); padding: .3125rem;
+    border-radius: var(--radius-lg); margin-bottom: 1.25rem;
+  }
+  .pw-mode-btn {
+    flex: 1; min-width: 11rem; padding: .5rem .875rem; border: none; background: transparent;
+    color: var(--color-text-muted); font-size: var(--text-sm); font-weight: 600;
+    border-radius: calc(var(--radius-lg) - 3px); cursor: pointer; transition: background .15s, color .15s;
+  }
+  .pw-mode-btn.active { background: var(--color-bg-card); color: var(--color-primary); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+  .pw-output-wrap {
+    display: flex; align-items: stretch; gap: .5rem; flex-wrap: wrap;
+  }
+  .pw-output {
+    flex: 1; min-width: 12rem;
+    background: var(--color-bg-secondary); border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-lg); padding: .875rem 1rem;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-lg); font-weight: 600; color: var(--color-text);
+    word-break: break-all; line-height: 1.5; user-select: all;
+  }
+  .pw-output-btns { display: flex; gap: .5rem; }
+  .pw-icon-btn { padding: 0 1rem; font-size: var(--text-base); }
+
+  .pw-meter {
+    height: .4375rem; background: var(--color-bg-secondary);
+    border-radius: 999px; overflow: hidden; margin-top: 1rem;
+  }
+  .pw-meter-fill { height: 100%; width: 0; border-radius: 999px; transition: width .3s, background .3s; }
+
+  .pw-strength { font-size: var(--text-sm); color: var(--color-text-muted); margin-top: .5rem; }
+  .pw-strength b { color: var(--color-text); }
+
+  .pw-label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: var(--text-sm); font-weight: 600; color: var(--color-text);
+    margin-top: 1.5rem; margin-bottom: .5rem;
+  }
+  .pw-length-val {
+    background: var(--color-primary-light); color: var(--color-primary);
+    padding: .125rem .5rem; border-radius: var(--radius-md);
+    font-variant-numeric: tabular-nums; font-weight: 800;
+  }
+
+  .pw-slider {
+    -webkit-appearance: none; appearance: none; width: 100%; height: .375rem;
+    border-radius: 999px; background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border); cursor: pointer; outline: none;
+  }
+  .pw-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 1.125rem; height: 1.125rem;
+    border-radius: 50%; background: var(--color-primary);
+    border: 2px solid var(--color-bg-card); box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: pointer;
+  }
+  .pw-slider::-moz-range-thumb {
+    width: 1.125rem; height: 1.125rem; border-radius: 50%; background: var(--color-primary);
+    border: 2px solid var(--color-bg-card); box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: pointer;
+  }
+  .pw-range-labels {
+    display: flex; justify-content: space-between;
+    font-size: var(--text-xs); color: var(--color-text-muted); margin-top: .25rem;
+  }
+
+  .pw-checks {
+    display: grid; grid-template-columns: 1fr; gap: .75rem; margin-top: 1.25rem;
+    padding-top: 1.25rem; border-top: 1px solid var(--color-border);
+  }
+  @media (min-width: 560px) { .pw-checks { grid-template-columns: repeat(2, 1fr); } }
+  .pw-check {
+    display: flex; align-items: center; gap: .5rem;
+    font-size: var(--text-sm); color: var(--color-text); cursor: pointer;
+  }
+  .pw-check input { width: 1rem; height: 1rem; accent-color: var(--color-primary); cursor: pointer; flex-shrink: 0; }
+  .pw-check code {
+    font-size: var(--text-xs); color: var(--color-text-muted);
+    background: var(--color-bg-secondary); padding: .0625rem .25rem; border-radius: 4px;
+  }
+  .pw-select { width: auto; padding: .3125rem .5rem; font-size: var(--text-sm); }
+
+  .pw-privacy {
+    display: flex; align-items: center; gap: .4375rem;
+    margin-top: 1.25rem; font-size: var(--text-xs); color: var(--color-text-muted);
+  }
+  .pw-privacy svg { width: .875rem; height: .875rem; flex-shrink: 0; }
+
+  .pw-bulk-head { display: flex; gap: .625rem; flex-wrap: wrap; align-items: center; margin-bottom: .875rem; }
+  .pw-bulk-out {
+    width: 100%; font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-sm); line-height: 1.7; resize: vertical; word-break: break-all;
+  }
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+
+  const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const LOWER = 'abcdefghijklmnopqrstuvwxyz';
+  const DIGITS = '0123456789';
+  const SYMBOLS = '!@#$%^&*()-_=+[]{};:,.<>?';
+  const AMBIGUOUS = '0O1lI5S';
+
+  // ~2000 short, common, unambiguous words → ~11 bits of entropy per word.
+  // Entropy is computed from WORDS.length at runtime, so editing this list stays honest.
+  const WORDS = ('able acid acre afar aged airy ajar alias alley alloy ally aloe alone amber amble amend ample amuse angel anger angle ankle apex apple april apron arbor arch arena argue arise armor army aroma array arrow ash aside asset atlas atom attic audio audit aunt auto avert avid awake award aware away awoke axis bacon badge bagel baker balmy banjo barge basil basin batch baton bay beach bead beam bean bear beast beech beef began begin being bell belt bench bend berry best bike bill birch bird birth bison black blade blank blast blaze blend bless blimp blink bliss block bloom blue blunt blush board boast boat bogus boil bold bolt bonus book boost booth boral boss botany bough bound bowl brace braid brain brake branch brass brave bread break breed brick bride brief bring brisk broad broil brook broom brush buddy budge buggy build bulb bulk bunch bundle bunk burly burnt burst bush buyer cabin cable cacao cadet cage cake calm camel cameo camp canal candy cane canoe canvas canyon cape cargo carol carry carve cash cause cave cedar cello cement cent chain chair chalk champ chant chaos charm chart chase cheap check cheer chef cherry chess chest chew chief chili chill chime china chip chirp choir chop chord chose chunk churn cider cigar cinch circle civic civil claim clamp clap clash clasp class claw clay clean clear cleat clerk click cliff climb cling cloak clock clone close cloth cloud clove clown club clump coach coast cobra cocoa coil coin cold color colt comb come comet comic coral cord core cork corn cost couch cough count court cove cozy craft cramp crane crash crate crave crawl crazy creak cream creek crept crest crew crib crisp crop cross crowd crown crumb crush crust cube cubic cue cuff cup curb curd cure curl curry curve cycle daily dairy daisy dance dandy dare dark dart dash data dawn deal dean dear debit debut decaf decal decay deck decor decoy deed deep deer delta demo dense dent depot depth derby desk dial diary dice diet digit dime diner dingo dirt disco dish disk ditch dive dizzy dock dodge doing donor donut door dose dot dough dove downy dozen draft drag drama drank drape drawn dream dress dried drift drill drink drive drop drove drum dryer duck duet duke dusk dust duty dwarf eager eagle early earn earth easel east easy eaten ebony echo edge eight elbow elder elect elite elope elude email ember emit empty enact end enemy enjoy enter entry envoy equal equip erase error essay ether event ever evoke exact exam exert exile exist exit expel extra fable faced fact fade faint fair fairy faith fancy fang far farm fast fatal fault favor feast fed feel fell felt femur fence fern ferry fetch fever fiber field fiery fifth fifty fig fight filet film filth final finch find fine fire firm first fish fist five fix flag flake flame flank flap flare flash flask flat flaw fled fleet flesh flew flick flint flip float flock flood floor flour flow fluid flush flute foam foggy foil fold folk fond font food fool foot force forge fork form fort forty found four fox frail frame fray free fresh fried fries frill frisk frog front frost froze fruit fudge fuel full fume fund fungi funny fuse fuzzy gable gadget gain gala gale game gap garden garlic gas gate gauge gave gaze gear gecko gem genre gentle germ ghost giant gift gills ginger give glad gland glare glass glaze gleam glide globe gloom glory glove glow glue gnome goal goat going gold golf gone good goose gorge gown grab grace grade grain grand grant grape graph grasp grass grave gravy graze great greed green greet grew grid grief grill grim grind grip grit groan groom grove growl grunt guard guess guest guide guild gulf gull gust gym habit hail hair half hall halt hand hang happy harbor hard hare harm harp harsh haste hatch haunt haven hawk hazel heap heard heart heat heavy hedge heel hefty heir held helm help herb herd hero hide high hiker hill hind hinge hint hippo hive hobby hold hole holly home honey honor hood hoof hook hoop hope horn horse hose host hotel hound hour house hover howl huge hull human humid humor hunch hunt hurry hurt hush husky hut hydro ice icing icon idea ideal idle igloo image imply inch index indigo inert infer ingot ink inlet inner input irate iris iron irony issue ivory ivy jade jaguar jail jam jar jaunt javelin jaw jazz jelly jest jet jewel jiffy jigsaw job jockey jog join joint joke jolly jolt judge juice july jumbo jump june junior junk juror jury just kayak keel keen keep kelp kennel kept kettle key kick kid kiln kilt kind king kiosk kite kitten knack knee knelt knife knit knob knock knot know koala lab lace lack lady lagoon lake lamb lamp lance land lane lapel lapse large lark laser lasso last latch late lathe latte laugh lava lawn layer lazy lead leaf leak lean leap learn lease leash least leave ledge leech left legal lemon lend lens lentil leopard less level lever lid life lift light like lilac lily limb lime limit linen liner link lion list liter live lizard llama load loaf loan lobby local lock lodge loft logic logo lone long look loop loose lord lore lotus loud lounge love lower loyal lucid luck lumber lunar lunch lung lurch lush lute luxury lynx lyric macaw mace magic magnet maid mail main maize major maker mall malt mambo mango manor mantle map maple march mare marsh mask mast match math maul maze meadow meal mean meant medal media medic melon melt memo mend menu mercy merge merit merry mesh mess metal meter method metro micro midst might mild mile milk mill mimic mind mine mingo mint minus mirth miser mist mix moat mock modal model modem moist molar mold mole molten moment money monk month moon moose moral morph moss moth motif motor mound mount mourn mouse mouth move movie mower much mud mug mulch mule mural muse music musk must mute myth nacho nail name nap napkin narrow nasal navy near neat neck nectar need neon nerve nest net never newt next nice niche niece night nimble nine noble nod noise nomad none noon north nose notch note notice nova novel now nudge nugget null numb nurse nut oak oasis oat ocean octave odd ode offer often ogre oil okay olive omega omen onion only onset onto onyx opal open opera opt orange orbit orchid order organ otter ought ounce outer oval oven over owl own oxide oyster ozone pace pack pad page paint pair palm panda panel pang panic pansy pant paper parade parcel park parrot parsley part pass past patch path patio pause pave pawn peace peach peak pear pearl pebble pecan pedal peer pelt pen penny peony people pepper perch peril perk pest petal phase phone photo phrase piano pick piece pier pigeon pike pile pilot pinch pine ping pink pint pipe pistol pit pivot pixel pizza place plain plan plate play plaza plead pledge plot plow pluck plug plum plus pod poem poet point poise polar pole polish pond pony pool porch pore port pose post pot pouch pound pour power prank prawn pray press price pride prime print prism prize probe prom prone proof prop prose proud prove prowl prune public puck puff pull pulse puma pump punch pupil puppy pure purple purse push put putty puzzle pyramid quack quad quail quake quart queen query quest queue quick quiet quill quilt quirk quite quiver quota quote rabbit race rack radar radio raft rag rail rain raise rake rally ramp ranch range rank rapid rare rash raven razor reach react read realm reap rebel recap recipe reed reef reel refer reign relax relay relic remedy remix rent repay reply rescue resin rest retro reuse revel review rhino rhyme rib rice rich ridge rifle rig right rigid rim ring rinse riot ripe ripple rise risk rival river road roam roar roast robe robin robot rock rodeo rogue role roll roof rook room roost root rope rose rotor rough round route rover row royal rub ruby rudder rug ruin rule rumor run runway rural rush rust saddle safe saga sage sail saint salad salmon salon salt same sand sane sash satin sauce sauna save savor scale scalp scan scarf scene scent scheme school scoop scope score scout scrap screw scrub seal seam search season seat second secret sector sedan seed seek seem seize seldom select self sell semi send sense sepia serve setup seven shade shaft shake shale shall shape share shark sharp shed sheep sheet shelf shell shift shine ship shirt shock shoe shop shore short shout shove show shrub shut shy sibling side siege sieve sift sigh sight sigma signal silk silly silo silver simple since sinew sing sink siren sister sit site six size skate sketch ski skill skin skip skirt skull sky slab slam slang slant slate sled sleek sleep sleet slept slice slide slim sling slip slope slot slow slug slush small smart smash smell smile smoke smooth snack snail snake snap sneak snow snug soak soap soar sober social sock soda sofa soft soil solar sold sole solid solo solve some song sonic soon soot sort soul sound soup south space spade span spare spark speak spear speed spell spend spice spike spill spin spiral spire spite splash split spoke sponge spoon sport spot spout spray spring spruce spur spy squad square squid stack staff stage stain stair stake stalk stall stamp stand star state stay steak steam steel steep stem step stern stick stiff still stilt sting stir stock stone stood stool stop store storm story stove strap straw stray strip strong stub stuck study stuff stump stun style suave sugar suit sulfur sum summer sun super surf surge swamp swan swap swarm sway swear sweat sweep sweet swell swift swim swing swirl switch sword syrup table tacit tack taco tag tail take tale talk tall talon tame tan tango tank tap tape target tart task taste taunt taut tax teach teak team tear tease tech teeth tell temple tempo tenant tend tennis tense tent tenth tepid term terra test text thank thaw theme thick thigh thin thing think third thorn those thread three thrill throat throw thumb thyme tick tidal tide tidy tiger tight tile tilt timber time tin tiny tip tired title toast today toe tofu toga toil token told toll tomato tomb tone tonic tool tooth top topaz topic torch torso toss total totem touch tough tour towel tower town toxic toy trace track trade trail train tram trap trash tray tread treat tree trek trend trial tribe trick trim trio trip troll troop trophy trout truce truck true trunk trust truth try tuba tube tuck tug tulip tumble tuna tundra tune tunic turf turn turtle tusk tutor tweed tweet twig twin twist two tying type udder ultra umber uncle under undo unfit union unit unity unlit unmet until unzip upon upper upset urban urge usage used useful usher usual utter vague vale valid valley value valve van vapor vase vast vault veal veer vegan veil vein velvet vendor venom vent venue verb verge verse very vessel vest vet vial vibe video view vigil villa vine vinyl viola violet viper viral virtue visa visit visor vista vital vivid vocal vodka vogue voice void volt volume vote vowel voyage wade wafer wage wagon waist wait wake walk wall walnut waltz wand want ward warm warn warp wash wasp waste watch water watt wave wax weak wealth weave wedge weed week weigh weird well west whale wharf wheat wheel when whim whisk white whole wick wide widow width wield wild will wilt wind wine wing wink winter wipe wire wise wish wisp witty wizard woke wolf woman wonder wood wool word work world worm worry worth wound woven wrap wreath wren wrist write wrong yacht yard yarn yawn year yeast yell yellow yes yeti yield yoga yogurt yoke young youth yoyo zebra zenith zero zest zigzag zinc zone zoom').split(/\s+/);
+
+  let mode: 'random' | 'phrase' = 'random';
+
+  /**
+   * Uniform random index in [0, max) using rejection sampling.
+   * A plain `% max` would bias toward low values whenever max does not
+   * divide 2^32 evenly — subtle, but it weakens every password produced.
+   */
+  function randIndex(max: number): number {
+    const limit = Math.floor(0xffffffff / max) * max;
+    const buf = new Uint32Array(1);
+    let v: number;
+    do {
+      crypto.getRandomValues(buf);
+      v = buf[0];
+    } while (v >= limit);
+    return v % max;
+  }
+
+  function charset(): string {
+    let s = '';
+    if (($('pw-upper') as HTMLInputElement).checked) s += UPPER;
+    if (($('pw-lower') as HTMLInputElement).checked) s += LOWER;
+    if (($('pw-digits') as HTMLInputElement).checked) s += DIGITS;
+    if (($('pw-symbols') as HTMLInputElement).checked) s += SYMBOLS;
+    if (($('pw-ambiguous') as HTMLInputElement).checked) {
+      s = [...s].filter((c) => !AMBIGUOUS.includes(c)).join('');
+    }
+    return s;
+  }
+
+  function makePassword(): { text: string; entropy: number } {
+    const set = charset();
+    const len = Number(($('pw-length') as HTMLInputElement).value);
+    if (!set) return { text: '', entropy: 0 };
+    let outStr = '';
+    for (let i = 0; i < len; i++) outStr += set[randIndex(set.length)];
+    return { text: outStr, entropy: len * Math.log2(set.length) };
+  }
+
+  function makePassphrase(): { text: string; entropy: number } {
+    const n = Number(($('pw-words') as HTMLInputElement).value);
+    const sep = ($('pw-sep') as HTMLSelectElement).value;
+    const cap = ($('pw-cap') as HTMLInputElement).checked;
+    const addNum = ($('pw-num') as HTMLInputElement).checked;
+
+    const picked: string[] = [];
+    for (let i = 0; i < n; i++) {
+      let w = WORDS[randIndex(WORDS.length)];
+      if (cap) w = w[0].toUpperCase() + w.slice(1);
+      picked.push(w);
+    }
+    let text = picked.join(sep);
+    let entropy = n * Math.log2(WORDS.length);
+    if (addNum) {
+      const num = randIndex(10000);
+      text += sep + String(num).padStart(4, '0');
+      entropy += Math.log2(10000);
+    }
+    return { text, entropy };
+  }
+
+  function crackTime(entropy: number): string {
+    // Worst case: offline attack on fast unsalted hashes, ~1e11 guesses/sec.
+    const seconds = Math.pow(2, entropy - 1) / 1e11;
+    if (seconds < 1) return 'instantly';
+    const units: [number, string][] = [
+      [31557600000000, 'million years'], [31557600000, 'thousand years'],
+      [31557600, 'years'], [2629800, 'months'], [86400, 'days'],
+      [3600, 'hours'], [60, 'minutes'], [1, 'seconds'],
+    ];
+    for (const [s, name] of units) {
+      if (seconds >= s) {
+        const v = seconds / s;
+        return `${v >= 1000 ? Math.round(v).toLocaleString('en-US') : v.toFixed(1)} ${name}`;
+      }
+    }
+    return 'instantly';
+  }
+
+  function render() {
+    const res = mode === 'random' ? makePassword() : makePassphrase();
+    const outEl = $('pw-output');
+
+    if (!res.text) {
+      outEl.textContent = 'Select at least one character set';
+      $('pw-meter-fill').style.width = '0';
+      $('pw-strength').textContent = '—';
+      return;
+    }
+
+    outEl.textContent = res.text;
+
+    const e = res.entropy;
+    const pct = Math.min(100, (e / 128) * 100);
+    let label: string, color: string;
+    if (e < 40) { label = 'Very weak'; color = '#DC2626'; }
+    else if (e < 60) { label = 'Weak'; color = '#EA580C'; }
+    else if (e < 80) { label = 'Reasonable'; color = '#D97706'; }
+    else if (e < 100) { label = 'Strong'; color = '#059669'; }
+    else { label = 'Excellent'; color = '#047857'; }
+
+    const fill = $('pw-meter-fill');
+    fill.style.width = pct + '%';
+    fill.style.background = color;
+
+    $('pw-strength').innerHTML =
+      `<b>${label}</b> · ${e.toFixed(0)} bits of entropy · ` +
+      `about <b>${crackTime(e)}</b> to crack offline`;
+  }
+
+  function setMode(next: 'random' | 'phrase') {
+    mode = next;
+    const r = next === 'random';
+    $('pw-mode-random').classList.toggle('active', r);
+    $('pw-mode-random').setAttribute('aria-pressed', String(r));
+    $('pw-mode-phrase').classList.toggle('active', !r);
+    $('pw-mode-phrase').setAttribute('aria-pressed', String(!r));
+    $('pw-opts-random').classList.toggle('hidden', !r);
+    $('pw-opts-phrase').classList.toggle('hidden', r);
+    render();
+  }
+
+  $('pw-mode-random').addEventListener('click', () => setMode('random'));
+  $('pw-mode-phrase').addEventListener('click', () => setMode('phrase'));
+  $('pw-regen').addEventListener('click', render);
+
+  $('pw-length').addEventListener('input', () => {
+    $('pw-length-val').textContent = ($('pw-length') as HTMLInputElement).value;
+    render();
+  });
+  $('pw-words').addEventListener('input', () => {
+    $('pw-words-val').textContent = ($('pw-words') as HTMLInputElement).value;
+    render();
+  });
+
+  ['pw-upper', 'pw-lower', 'pw-digits', 'pw-symbols', 'pw-ambiguous', 'pw-sep', 'pw-cap', 'pw-num']
+    .forEach((id) => $(id).addEventListener('change', render));
+
+  async function copy(text: string, btn: HTMLElement, label: string) {
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    catch { btn.textContent = 'Ctrl+C'; }
+    setTimeout(() => { btn.textContent = label; }, 1600);
+  }
+
+  $('pw-copy').addEventListener('click', () => copy($('pw-output').textContent ?? '', $('pw-copy'), 'Copy'));
+
+  $('pw-bulk').addEventListener('click', () => {
+    const n = Number(($('pw-count') as HTMLSelectElement).value);
+    const list: string[] = [];
+    for (let i = 0; i < n; i++) {
+      list.push((mode === 'random' ? makePassword() : makePassphrase()).text);
+    }
+    ($('pw-bulk-out') as HTMLTextAreaElement).value = list.join('\n');
+  });
+
+  $('pw-copy-all').addEventListener('click', () =>
+    copy(($('pw-bulk-out') as HTMLTextAreaElement).value, $('pw-copy-all'), 'Copy all'));
+
+  render();
+</script>
